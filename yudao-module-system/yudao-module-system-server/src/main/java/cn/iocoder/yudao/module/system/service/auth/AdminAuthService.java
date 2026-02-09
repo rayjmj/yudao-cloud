@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
  *
  * 提供用户的登录、登出的能力
  *
- * @author 芋道源码
  */
 public interface AdminAuthService {
 

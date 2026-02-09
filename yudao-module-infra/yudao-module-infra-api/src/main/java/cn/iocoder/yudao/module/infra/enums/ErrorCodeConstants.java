@@ -69,4 +69,18 @@ public interface ErrorCodeConstants {
     ErrorCode DEMO03_GRADE_NOT_EXISTS = new ErrorCode(1_001_201_009, "学生班级不存在");
     ErrorCode DEMO03_GRADE_EXISTS = new ErrorCode(1_001_201_010, "学生班级已存在");
 
+    // ========== 云盘 1-001-008-000 ==========
+    ErrorCode CLOUD_FOLDER_NOT_EXISTS = new ErrorCode(1_001_008_000, "云盘文件夹不存在");
+    ErrorCode CLOUD_FILE_NOT_EXISTS = new ErrorCode(1_001_008_001, "云盘文件不存在");
+    ErrorCode CLOUD_SHARE_NOT_EXISTS = new ErrorCode(1_001_008_002, "云盘分享不存在");
+    ErrorCode CLOUD_SHARE_EXPIRED = new ErrorCode(1_001_008_003, "云盘分享已过期或已失效");
+    ErrorCode CLOUD_SHARE_PASSWORD_ERROR = new ErrorCode(1_001_008_004, "云盘分享提取码错误");
+    ErrorCode CLOUD_PERMISSION_NOT_EXISTS = new ErrorCode(1_001_008_005, "云盘权限配置不存在");
+    ErrorCode CLOUD_PERMISSION_EXISTS = new ErrorCode(1_001_008_006, "云盘权限配置已存在");
+    ErrorCode CLOUD_PERMISSION_DENIED = new ErrorCode(1_001_008_007, "无权限访问该云盘资源");
+    ErrorCode CLOUD_SHARE_ACCESS_DENIED = new ErrorCode(1_001_008_008, "无权限访问该分享资源");
+    ErrorCode CLOUD_FOLDER_MOVE_TO_SELF = new ErrorCode(1_001_008_009, "不能将文件夹移动到自身");
+    ErrorCode CLOUD_FOLDER_MOVE_TO_CHILD = new ErrorCode(1_001_008_010, "不能将文件夹移动到其子文件夹内");
+    ErrorCode CLOUD_FOLDER_VISIBLE_USERS_EMPTY = new ErrorCode(1_001_008_011, "指定人员可见时必须选择至少一个用户");
+
 }

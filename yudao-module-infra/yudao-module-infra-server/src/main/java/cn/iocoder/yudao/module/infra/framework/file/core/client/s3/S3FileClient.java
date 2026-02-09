@@ -27,7 +27,6 @@ import java.time.Duration;
 /**
  * 基于 S3 协议的文件客户端，实现 MinIO、阿里云、腾讯云、七牛云、华为云等云服务
  *
- * @author 芋道源码
  */
 public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
 
@@ -113,7 +112,18 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
     @Override
     public String presignGetUrl(String url, Integer expirationSeconds) {
         // 1. 将 url 转换为 path
-        String path = StrUtil.removePrefix(url, config.getDomain() + "/");
+        String path = url;
+        // 移除可能的协议和域名前缀（兼容 http/https 和不同域名格式）
+        if (StrUtil.startWith(path, "http://") || StrUtil.startWith(path, "https://")) {
+            // 提取路径部分（去掉协议和域名）
+            int slashIndex = path.indexOf("/", path.indexOf("://") + 3);
+            if (slashIndex > 0) {
+                path = path.substring(slashIndex + 1);
+            }
+        } else {
+            // 如果不是完整URL，尝试移除domain前缀
+            path = StrUtil.removePrefix(path, config.getDomain() + "/");
+        }
         path = HttpUtils.removeUrlQuery(path);
 
         // 2.1 情况一：公开访问：无需签名
