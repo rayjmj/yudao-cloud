@@ -190,5 +190,12 @@ yudao:
     send-maximum-quantity-per-day: 10
     begin-code: 9999 # 这里配置 9999 的原因是，测试方便。
     end-code: 9999 # 这里配置 9999 的原因是，测试方便。
+  push: # App 推送相关（iOS=Expo，Android=阿里云移动推送）
+    aliyun: # 阿里云移动推送（仅 Android 使用，未配置则 Android 不发送）
+      enabled: false
+      app-key: 0 # 控制台应用 AppKey
+      access-key-id: '' # 阿里云 AccessKeyId
+      access-key-secret: '' # 阿里云 AccessKeySecret
+      region-id: cn-hangzhou # 地域，默认杭州
 
 debug: false

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.bpm.service.message;
 
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenProcessInstanceApproveReqDTO;
+import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenProcessInstanceCreatedReqDTO;
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenProcessInstanceRejectReqDTO;
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenTaskCreatedReqDTO;
 import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenTaskTimeoutReqDTO;
@@ -13,6 +14,13 @@ import jakarta.validation.Valid;
  *
  */
 public interface BpmMessageService {
+
+    /**
+     * 发送流程发起成功的消息（给申请人）
+     *
+     * @param reqDTO 发送信息
+     */
+    void sendMessageWhenProcessInstanceCreated(@Valid BpmMessageSendWhenProcessInstanceCreatedReqDTO reqDTO);
 
     /**
      * 发送流程实例被通过的消息

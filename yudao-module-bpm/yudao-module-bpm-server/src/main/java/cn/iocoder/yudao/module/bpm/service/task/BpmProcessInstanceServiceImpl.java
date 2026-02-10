@@ -38,6 +38,7 @@ import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.SimpleModelUtils;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionService;
 import cn.iocoder.yudao.module.bpm.service.message.BpmMessageService;
+import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenProcessInstanceCreatedReqDTO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -828,6 +829,12 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         processInstanceBuilder.name(generateProcessInstanceName(userId, definition, processDefinitionInfo, variables));
         // 3.3 发起流程实例
         ProcessInstance instance = processInstanceBuilder.start();
+        // 3.4 发起成功：站内信通知申请人
+        FlowableUtils.execute(instance.getTenantId(), () ->
+                messageService.sendMessageWhenProcessInstanceCreated(new BpmMessageSendWhenProcessInstanceCreatedReqDTO()
+                        .setProcessInstanceId(instance.getId())
+                        .setProcessInstanceName(instance.getName())
+                        .setStartUserId(userId)));
         return instance.getId();
     }
 
