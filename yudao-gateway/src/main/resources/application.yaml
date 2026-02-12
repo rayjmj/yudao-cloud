@@ -66,6 +66,27 @@ spring:
               uri: grayLb://infra-server
               predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
                 - Path=/infra/ws/**
+            ## 会议室/预约（由 infra-server 提供）
+            - id: meeting-room-admin-api
+              uri: grayLb://infra-server
+              predicates:
+                - Path=/admin-api/meeting-room/**
+              filters:
+                - RewritePath=/admin-api/meeting-room/v3/api-docs, /v3/api-docs
+            - id: meeting-booking-admin-api
+              uri: grayLb://infra-server
+              predicates:
+                - Path=/admin-api/meeting-booking/**
+              filters:
+                - RewritePath=/admin-api/meeting-booking/v3/api-docs, /v3/api-docs
+            - id: meeting-room-app-api
+              uri: grayLb://infra-server
+              predicates:
+                - Path=/app-api/meeting-room/**
+            - id: meeting-booking-app-api
+              uri: grayLb://infra-server
+              predicates:
+                - Path=/app-api/meeting-booking/**
             ## member-server 服务
             - id: member-admin-api # 路由的编号
               uri: grayLb://member-server

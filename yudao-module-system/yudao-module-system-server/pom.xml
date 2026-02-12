@@ -156,7 +156,12 @@
             <artifactId>hutool-extra</artifactId> <!-- 邮件 -->
         </dependency>
 
-        <!-- 阿里云移动推送（Android 端推送） -->
+        <!-- 阿里云移动推送（Android 端推送）：core 提供 DefaultAcsClient/DefaultProfile，push 提供 PushRequest/PushResponse -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>aliyun-java-sdk-core</artifactId>
+            <version>4.6.3</version>
+        </dependency>
         <dependency>
             <groupId>com.aliyun</groupId>
             <artifactId>aliyun-java-sdk-push</artifactId>

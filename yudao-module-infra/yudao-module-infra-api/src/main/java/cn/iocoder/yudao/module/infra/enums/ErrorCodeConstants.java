@@ -83,4 +83,9 @@ public interface ErrorCodeConstants {
     ErrorCode CLOUD_FOLDER_MOVE_TO_CHILD = new ErrorCode(1_001_008_010, "不能将文件夹移动到其子文件夹内");
     ErrorCode CLOUD_FOLDER_VISIBLE_USERS_EMPTY = new ErrorCode(1_001_008_011, "指定人员可见时必须选择至少一个用户");
 
+    // ========== 会议室 1-001_009_000 ==========
+    ErrorCode MEETING_ROOM_NOT_EXISTS = new ErrorCode(1_001_009_000, "会议室不存在");
+    ErrorCode MEETING_BOOKING_NOT_EXISTS = new ErrorCode(1_001_009_001, "预约记录不存在");
+    ErrorCode MEETING_BOOKING_CONFLICT = new ErrorCode(1_001_009_002, "该时间段与已有预约冲突，请选择其他时段");
+
 }

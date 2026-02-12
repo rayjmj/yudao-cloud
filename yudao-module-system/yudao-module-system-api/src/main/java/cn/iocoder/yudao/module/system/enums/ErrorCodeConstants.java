@@ -168,4 +168,11 @@ public interface ErrorCodeConstants {
     // ========== 站内信发送 1-002-028-000 ==========
     ErrorCode NOTIFY_SEND_TEMPLATE_PARAM_MISS = new ErrorCode(1_002_028_000, "模板参数({})缺失");
 
+
+    // ========== 会议室 1-002-029-000 ==========
+    ErrorCode MEETING_ROOM_NOT_EXISTS = new ErrorCode(1_002_029_000, "会议室不存在");
+
+    // ========== 会议室预约 1-002-030-000 ==========
+    ErrorCode MEETING_BOOKING_NOT_EXISTS = new ErrorCode(1_002_030_000, "会议室预约不存在");
+
 }

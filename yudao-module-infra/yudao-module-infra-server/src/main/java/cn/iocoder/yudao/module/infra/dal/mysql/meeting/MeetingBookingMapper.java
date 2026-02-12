@@ -1,0 +1,54 @@
+package cn.iocoder.yudao.module.infra.dal.mysql.meeting;
+
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingPageReqVO;
+import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import org.apache.ibatis.annotations.Mapper;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 会议室预约记录 Mapper
+ */
+@Mapper
+public interface MeetingBookingMapper extends BaseMapperX<MeetingBookingDO> {
+
+    default PageResult<MeetingBookingDO> selectPage(MeetingBookingPageReqVO reqVO) {
+        LambdaQueryWrapperX<MeetingBookingDO> q = new LambdaQueryWrapperX<MeetingBookingDO>()
+                .eqIfPresent(MeetingBookingDO::getRoomId, reqVO.getRoomId())
+                .eqIfPresent(MeetingBookingDO::getBookerId, reqVO.getBookerId())
+                .eqIfPresent(MeetingBookingDO::getStatus, reqVO.getStatus())
+                .orderByDesc(MeetingBookingDO::getId);
+        if (reqVO.getStartTime() != null && reqVO.getEndTime() != null) {
+            q.lt(MeetingBookingDO::getStartTime, reqVO.getEndTime()).gt(MeetingBookingDO::getEndTime, reqVO.getStartTime());
+        }
+        return selectPage(reqVO, q);
+    }
+
+    /** 查询同一会议室在时间段内有效的预约（用于冲突检测，左闭右开 [start,end) ） */
+    default List<MeetingBookingDO> selectEffectiveByRoomIdAndTime(Long roomId, LocalDateTime start, LocalDateTime end, Long excludeId) {
+        LambdaQueryWrapper<MeetingBookingDO> q = new LambdaQueryWrapperX<MeetingBookingDO>()
+                .eq(MeetingBookingDO::getRoomId, roomId)
+                .in(MeetingBookingDO::getStatus, MeetingBookingDO.STATUS_BOOKED, MeetingBookingDO.STATUS_SIGNED)
+                .lt(MeetingBookingDO::getStartTime, end)
+                .gt(MeetingBookingDO::getEndTime, start);
+        if (excludeId != null) {
+            q.ne(MeetingBookingDO::getId, excludeId);
+        }
+        return selectList(q);
+    }
+
+    /** 按会议室+日期查询该日所有有效预约（用于 list-by-room 展示） */
+    default List<MeetingBookingDO> selectByRoomIdAndDate(Long roomId, LocalDateTime dayStart, LocalDateTime dayEnd) {
+        return selectList(new LambdaQueryWrapperX<MeetingBookingDO>()
+                .eq(MeetingBookingDO::getRoomId, roomId)
+                .in(MeetingBookingDO::getStatus, MeetingBookingDO.STATUS_BOOKED, MeetingBookingDO.STATUS_SIGNED, MeetingBookingDO.STATUS_ENDED)
+                .lt(MeetingBookingDO::getStartTime, dayEnd)
+                .gt(MeetingBookingDO::getEndTime, dayStart)
+                .orderByAsc(MeetingBookingDO::getStartTime));
+    }
+}
