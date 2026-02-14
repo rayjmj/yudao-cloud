@@ -88,4 +88,8 @@ public interface ErrorCodeConstants {
     ErrorCode MEETING_BOOKING_NOT_EXISTS = new ErrorCode(1_001_009_001, "预约记录不存在");
     ErrorCode MEETING_BOOKING_CONFLICT = new ErrorCode(1_001_009_002, "该时间段与已有预约冲突，请选择其他时段");
 
+    // ========== HR 公告 / 新闻 1-001_010_000 ==========
+    ErrorCode HR_ANNOUNCEMENT_NOT_EXISTS = new ErrorCode(1_001_010_000, "公告不存在");
+    ErrorCode HR_NEWS_NOT_EXISTS = new ErrorCode(1_001_010_001, "新闻不存在");
+
 }
