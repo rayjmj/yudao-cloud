@@ -106,4 +106,12 @@ public interface RedisKeyConstants {
      */
     String WXA_SUBSCRIBE_TEMPLATE = "wxa_subscribe_template";
 
+    /**
+     * App 扫码登录的 ticket 缓存
+     * KEY 格式：auth:scan_login:ticket:{ticketId}
+     * VALUE 数据格式：String JSON {status, accessToken?, refreshToken?, expiresTime?, userId?}
+     * TTL: 5 分钟
+     */
+    String AUTH_SCAN_LOGIN_TICKET = "auth:scan_login:ticket:%s";
+
 }

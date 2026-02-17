@@ -65,6 +65,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
@@ -208,6 +209,15 @@ public class SocialClientServiceImpl implements SocialClientService {
             ReflectUtil.setFieldValue(request, "config", newAuthConfig);
         }
         return request;
+    }
+
+    @Override
+    public Optional<String> getAuthorizedClientId(Integer socialType, Integer userType) {
+        SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(socialType, userType);
+        if (client != null && Objects.equals(client.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            return Optional.of(client.getClientId());
+        }
+        return Optional.empty();
     }
 
     // =================== 微信公众号独有 ===================

@@ -185,7 +185,13 @@ yudao:
   wxa-code:
     env-version: develop # 小程序版本: 正式版为 "release"；体验版为 "trial"；开发版为 "develop"
   wxa-subscribe-message:
-    miniprogram-state: developer # 跳转小程序类型：开发版为 “developer”；体验版为 “trial”为；正式版为 “formal”
+    miniprogram-state: developer # 跳转小程序类型：开发版为 "developer"；体验版为 "trial"为；正式版为 "formal"
+  rocket-chat: # Rocket.Chat IM 集成（本地开发环境）
+    enabled: true
+    server-url: 'http://localhost:3000'
+    admin-username: 'raycheung'
+    admin-password: '@Jimeijing0219'
+    user-password-secret: 'yudao-rc-secret'
 
 justauth:
   enabled: true

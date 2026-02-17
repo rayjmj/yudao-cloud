@@ -16,12 +16,22 @@ import me.chanjar.weixin.common.bean.subscribemsg.TemplateInfo;
 import me.zhyd.oauth.model.AuthUser;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 社交应用 Service 接口
  *
  */
 public interface SocialClientService {
+
+    /**
+     * 获得已授权启用的社交客户端 clientId（供 App 端初始化 SDK 使用，不包含 clientSecret）
+     *
+     * @param socialType 社交平台类型 {@link SocialTypeEnum}
+     * @param userType   用户类型
+     * @return clientId（appId/appKey），未配置或未启用时为空
+     */
+    Optional<String> getAuthorizedClientId(Integer socialType, Integer userType);
 
     /**
      * 获得社交平台的授权 URL

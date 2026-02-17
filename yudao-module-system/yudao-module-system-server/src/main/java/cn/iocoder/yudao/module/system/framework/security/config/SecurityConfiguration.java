@@ -30,6 +30,8 @@ public class SecurityConfiguration {
                 // Spring Boot Actuator 的安全配置
                 registry.requestMatchers("/actuator").permitAll()
                         .requestMatchers("/actuator/**").permitAll();
+                // 系统协议公开接口（登录页协议链接等，无需登录）
+                registry.requestMatchers(buildAdminApi("/system/agreement/get-by-type")).permitAll();
                 // RPC 服务的安全配置
                 registry.requestMatchers(ApiConstants.PREFIX + "/**").permitAll();
             }

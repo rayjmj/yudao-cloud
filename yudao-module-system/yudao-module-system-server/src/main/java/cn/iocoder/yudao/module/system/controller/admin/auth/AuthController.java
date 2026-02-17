@@ -13,7 +13,9 @@ import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginLogTypeEnum;
+import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import cn.iocoder.yudao.module.system.service.auth.AdminAuthService;
+import cn.iocoder.yudao.module.system.service.auth.AuthScanLoginService;
 import cn.iocoder.yudao.module.system.service.permission.MenuService;
 import cn.iocoder.yudao.module.system.service.permission.PermissionService;
 import cn.iocoder.yudao.module.system.service.permission.RoleService;
@@ -38,6 +40,8 @@ import java.util.Set;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.AUTH_LOGIN_BAD_CREDENTIALS;
 
 @Tag(name = "管理后台 - 认证")
 @RestController
@@ -58,6 +62,8 @@ public class AuthController {
     private PermissionService permissionService;
     @Resource
     private SocialClientService socialClientService;
+    @Resource
+    private AuthScanLoginService authScanLoginService;
 
     @Resource
     private SecurityProperties securityProperties;
@@ -164,11 +170,69 @@ public class AuthController {
                 type, UserTypeEnum.ADMIN.getValue(), redirectUri));
     }
 
+    @GetMapping("/get-social-client-config")
+    @PermitAll
+    @Operation(summary = "获取社交客户端配置", description = "供 App 端初始化社交 SDK 使用，仅返回 clientId(appId)，不包含 clientSecret")
+    @Parameters({
+            @Parameter(name = "socialType", description = "社交平台类型，如 32=微信开放平台", required = true, example = "32"),
+            @Parameter(name = "userType", description = "用户类型，如 2=管理员", required = true, example = "2")
+    })
+    public CommonResult<AuthSocialClientConfigRespVO> getSocialClientConfig(
+            @RequestParam("socialType") Integer socialType,
+            @RequestParam("userType") Integer userType) {
+        var clientId = socialClientService.getAuthorizedClientId(socialType, userType);
+        return success(AuthSocialClientConfigRespVO.builder()
+                .clientId(clientId.orElse(null))
+                .enabled(clientId.isPresent())
+                .build());
+    }
+
     @PostMapping("/social-login")
     @PermitAll
     @Operation(summary = "社交快捷登录，使用 code 授权码", description = "适合未登录的用户，但是社交账号已绑定用户")
     public CommonResult<AuthLoginRespVO> socialQuickLogin(@RequestBody @Valid AuthSocialLoginReqVO reqVO) {
         return success(authService.socialLogin(reqVO));
+    }
+
+    @GetMapping("/wechat-qr-login-url")
+    @PermitAll
+    @Operation(summary = "获取微信扫码登录授权 URL", description = "用于前端生成二维码，用户扫码后跳转 redirectUri 并携带 code/state，前端再调 social-login 完成登录")
+    @Parameter(name = "redirectUri", description = "扫码授权后的前端回调地址（需 urlEncode）", required = true)
+    public CommonResult<String> getWechatQrLoginUrl(@RequestParam("redirectUri") String redirectUri) {
+        String url = socialClientService.getAuthorizeUrl(
+                SocialTypeEnum.WECHAT_OPEN.getType(), UserTypeEnum.ADMIN.getValue(), redirectUri);
+        return success(url);
+    }
+
+    // ========== 扫码登录相关 ==========
+
+    @PostMapping("/scan-login/create-ticket")
+    @PermitAll
+    @Operation(summary = "创建扫码登录 ticket（Web 端调用）")
+    public CommonResult<String> createScanLoginTicket() {
+        return success(authScanLoginService.createTicket());
+    }
+
+    @GetMapping("/scan-login/poll")
+    @PermitAll
+    @Operation(summary = "轮询扫码登录结果（Web 端调用）")
+    @Parameter(name = "ticketId", description = "ticket 编号", required = true)
+    public CommonResult<AuthScanLoginService.AuthScanLoginPollVO> pollScanLogin(
+            @RequestParam("ticketId") String ticketId) {
+        return success(authScanLoginService.poll(ticketId));
+    }
+
+    @PostMapping("/scan-login/confirm")
+    @Operation(summary = "App 确认扫码登录", description = "App 已登录用户扫码后调用，需携带 Bearer Token")
+    public CommonResult<Boolean> confirmScanLogin(@RequestParam("ticketId") String ticketId,
+                                                  HttpServletRequest request) {
+        String appToken = SecurityFrameworkUtils.obtainAuthorization(request,
+                securityProperties.getTokenHeader(), securityProperties.getTokenParameter());
+        if (StrUtil.isBlank(appToken)) {
+            throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
+        }
+        authScanLoginService.confirm(ticketId, appToken);
+        return success(true);
     }
 
 }
