@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatG
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupAnnouncementSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupUserSettingsRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupUserSettingsSaveReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatInitRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatProxyReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatTokenRespVO;
 
@@ -27,6 +28,26 @@ public interface RocketChatService {
      * @return authToken、userId、serverUrl，未启用或失败时返回 null
      */
     RocketChatTokenRespVO getOrCreateToken(Long yudaoUserId, Integer userType);
+
+    /**
+     * 获取会话列表（subscriptions.get），带缓存减少 RC 请求
+     * @param forceRefresh true 时跳过缓存，用于 WebSocket 触发后的即时刷新
+     */
+    List<Map<String, Object>> getSubscriptions(Long yudaoUserId, Integer userType, boolean forceRefresh);
+
+    /**
+     * 客户端发送消息后通知，更新 lastMessage 缓存，下次会话列表可立即展示
+     */
+    void updateLastMessageCache(Long yudaoUserId, Integer userType, String roomId, String msg, Object ts);
+
+    /**
+     * IM 聚合初始化：一次返回 token、subscriptions、roomSettings、groupDisplayNames，减少 App 端多次请求
+     *
+     * @param yudaoUserId 芋道用户 ID
+     * @param userType    用户类型
+     * @return 聚合数据，未启用时返回 null
+     */
+    RocketChatInitRespVO getImInit(Long yudaoUserId, Integer userType);
 
     /**
      * 代理请求 Rocket.Chat API（Web 端免 CORS）
@@ -73,9 +94,11 @@ public interface RocketChatService {
     Map<String, Object> getGroupInfo(Long yudaoUserId, Integer userType, String roomId);
 
     /**
-     * 群成员列表（groups.members）
+     * 群/频道成员列表（p=groups.members，c=channels.members）
+     *
+     * @param roomType p=群聊，c=频道，null=先尝试 groups 再 channels
      */
-    Map<String, Object> getGroupMembers(Long yudaoUserId, Integer userType, String roomId);
+    Map<String, Object> getGroupMembers(Long yudaoUserId, Integer userType, String roomId, String roomType);
 
     /**
      * 修改群名称（展示名存本地，RC 侧用新 slug 重命名）
@@ -155,6 +178,33 @@ public interface RocketChatService {
      * @return 是否成功
      */
     boolean setGroupAnnouncement(Long yudaoUserId, Integer userType, String roomId, RocketChatGroupAnnouncementSaveReqVO req);
+
+    /**
+     * 撤回/删除消息（chat.delete，仅本人消息可撤回）
+     *
+     * @param msgId    消息 ID
+     * @param roomId   房间 ID
+     * @return 是否成功
+     */
+    Boolean deleteMessage(Long yudaoUserId, Integer userType, String msgId, String roomId);
+
+    /**
+     * 编辑消息（chat.update）
+     *
+     * @param msgId    消息 ID
+     * @param roomId   房间 ID
+     * @param text     新内容
+     * @return RC 返回的 message 对象，失败返回 null
+     */
+    Object updateMessage(Long yudaoUserId, Integer userType, String msgId, String roomId, String text);
+
+    /**
+     * 获取消息已读回执（chat.getMessageReadReceipts）
+     *
+     * @param messageId RC 消息 ID
+     * @return RC 原始响应（含 receipts 列表），失败返回 null
+     */
+    Object getMessageReadReceipts(Long yudaoUserId, Integer userType, String messageId);
 
     /** 文件代理下载结果 */
     class FileProxyResult {

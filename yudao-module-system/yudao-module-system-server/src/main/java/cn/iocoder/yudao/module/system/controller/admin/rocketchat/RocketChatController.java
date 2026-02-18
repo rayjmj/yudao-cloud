@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.controller.admin.rocketchat;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatDmRespVO;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatInitRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupCreateReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupInviteReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupRespVO;
@@ -77,6 +78,53 @@ public class RocketChatController {
         return success(vo);
     }
 
+    @GetMapping("/init")
+    @Operation(summary = "IM 聚合初始化：一次返回 token、subscriptions、roomSettings、groupDisplayNames（App 用，减少请求次数）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<RocketChatInitRespVO> getImInit() {
+        Long userId = getLoginUserId();
+        RocketChatInitRespVO vo = rocketChatService.getImInit(userId, UserTypeEnum.ADMIN.getValue());
+        if (vo != null && vo.getToken() != null && vo.getToken().getServerUrl() != null) {
+            HttpServletRequest request = ServletUtils.getRequest();
+            String platform = request != null ? request.getHeader("X-Platform") : null;
+            String serverUrl = vo.getToken().getServerUrl();
+            if ("android".equalsIgnoreCase(platform)
+                    && (serverUrl.contains("http://localhost") || serverUrl.contains("http://127.0.0.1"))) {
+                vo.getToken().setServerUrl(serverUrl
+                        .replace("http://localhost", "http://10.0.2.2")
+                        .replace("http://127.0.0.1", "http://10.0.2.2"));
+            }
+        }
+        return success(vo);
+    }
+
+    @PostMapping("/notify-message-sent")
+    @Operation(summary = "客户端发送消息后通知，更新 lastMessage 缓存，列表返回时立即可见")
+    @Parameter(name = "roomId", description = "房间 ID", required = true)
+    @Parameter(name = "msg", description = "消息内容", required = true)
+    @Parameter(name = "ts", description = "消息时间戳", required = false)
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Boolean> notifyMessageSent(
+            @RequestParam("roomId") String roomId,
+            @RequestParam("msg") String msg,
+            @RequestParam(value = "ts", required = false) String ts) {
+        Long userId = getLoginUserId();
+        rocketChatService.updateLastMessageCache(userId, UserTypeEnum.ADMIN.getValue(), roomId, msg, ts);
+        return success(true);
+    }
+
+    @GetMapping("/subscriptions")
+    @Operation(summary = "获取会话列表（subscriptions.get，带 2 分钟缓存；forceRefresh=true 时跳过缓存，用于接收方即时刷新）")
+    @Parameter(name = "forceRefresh", description = "是否强制跳过缓存（WebSocket subscriptions-changed 时传 true）", required = false)
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<List<Map<String, Object>>> getSubscriptions(
+            @RequestParam(value = "forceRefresh", required = false) Boolean forceRefresh) {
+        Long userId = getLoginUserId();
+        List<Map<String, Object>> list = rocketChatService.getSubscriptions(userId, UserTypeEnum.ADMIN.getValue(),
+                Boolean.TRUE.equals(forceRefresh));
+        return success(list);
+    }
+
     @PostMapping("/proxy")
     @Operation(summary = "代理请求 Rocket.Chat API（Web 端免 CORS）")
     @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
@@ -129,12 +177,15 @@ public class RocketChatController {
     }
 
     @GetMapping("/group-members")
-    @Operation(summary = "获取群成员列表")
-    @Parameter(name = "roomId", description = "群房间 ID", required = true)
+    @Operation(summary = "获取群/频道成员列表（p=群聊 groups.members，c=频道 channels.members）")
+    @Parameter(name = "roomId", description = "房间 ID", required = true)
+    @Parameter(name = "roomType", description = "房间类型：p=群聊，c=频道，不传则先尝试 groups 再 channels", required = false, example = "c")
     @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
-    public CommonResult<Object> getGroupMembers(@RequestParam("roomId") String roomId) {
+    public CommonResult<Object> getGroupMembers(
+            @RequestParam("roomId") String roomId,
+            @RequestParam(value = "roomType", required = false) String roomType) {
         Long userId = getLoginUserId();
-        Object result = rocketChatService.getGroupMembers(userId, UserTypeEnum.ADMIN.getValue(), roomId);
+        Object result = rocketChatService.getGroupMembers(userId, UserTypeEnum.ADMIN.getValue(), roomId, roomType);
         return success(result);
     }
 
@@ -219,6 +270,44 @@ public class RocketChatController {
         Long userId = getLoginUserId();
         boolean ok = rocketChatService.inviteToGroup(userId, UserTypeEnum.ADMIN.getValue(), req.getRoomId(), req.getMemberUserIds());
         return success(ok);
+    }
+
+    @PostMapping("/message-delete")
+    @Operation(summary = "撤回/删除消息（chat.delete，仅本人消息可撤回）")
+    @Parameter(name = "msgId", description = "消息 ID", required = true)
+    @Parameter(name = "roomId", description = "房间 ID", required = true)
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Boolean> deleteMessage(
+            @RequestParam("msgId") String msgId,
+            @RequestParam("roomId") String roomId) {
+        Long userId = getLoginUserId();
+        Boolean ok = rocketChatService.deleteMessage(userId, UserTypeEnum.ADMIN.getValue(), msgId, roomId);
+        return success(Boolean.TRUE.equals(ok));
+    }
+
+    @PostMapping("/message-update")
+    @Operation(summary = "编辑消息（chat.update）")
+    @Parameter(name = "msgId", description = "消息 ID", required = true)
+    @Parameter(name = "roomId", description = "房间 ID", required = true)
+    @Parameter(name = "text", description = "新内容", required = true)
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Object> updateMessage(
+            @RequestParam("msgId") String msgId,
+            @RequestParam("roomId") String roomId,
+            @RequestParam("text") String text) {
+        Long userId = getLoginUserId();
+        Object message = rocketChatService.updateMessage(userId, UserTypeEnum.ADMIN.getValue(), msgId, roomId, text);
+        return success(message);
+    }
+
+    @GetMapping("/message-read-receipts")
+    @Operation(summary = "获取消息已读回执（chat.getMessageReadReceipts）")
+    @Parameter(name = "messageId", description = "RC 消息 ID", required = true)
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Object> getMessageReadReceipts(@RequestParam("messageId") String messageId) {
+        Long userId = getLoginUserId();
+        Object result = rocketChatService.getMessageReadReceipts(userId, UserTypeEnum.ADMIN.getValue(), messageId);
+        return success(result);
     }
 
     @PostMapping("/upload")

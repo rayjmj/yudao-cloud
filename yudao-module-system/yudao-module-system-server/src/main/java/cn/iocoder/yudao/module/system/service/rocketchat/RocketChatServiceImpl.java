@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.service.rocketchat;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatInitRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatDmRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupAnnouncementRespVO;
@@ -13,10 +14,12 @@ import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatT
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupAnnouncementDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupDisplayNameDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupUserSettingsDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatRecallRecordDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatUserDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupAnnouncementMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupDisplayNameMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatRecallRecordMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupUserSettingsMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserMapper;
 import cn.iocoder.yudao.module.system.framework.rocketchat.config.RocketChatProperties;
@@ -29,14 +32,18 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.toJsonString;
 
@@ -51,9 +58,26 @@ public class RocketChatServiceImpl implements RocketChatService {
 
     private static final String RC_USERNAME_PREFIX = "yu_";
     private static final int RC_PASSWORD_MIN_LENGTH = 8;
+    /** Token 缓存 TTL（分钟），减少 login 调用，避免 RC 429 限流 */
+    private static final long TOKEN_CACHE_MINUTES = 50;
 
     /** 群组 roomId -> 展示名（创建时用户输入或默认「群聊」），会话列表用 */
     private final Map<String, String> groupDisplayNameCache = new ConcurrentHashMap<>();
+    /** 群成员缓存（roomId -> 结果+时间），TTL 5 分钟，减少 groups.members 调用避免 429 */
+    private static final long GROUP_MEMBERS_CACHE_MINUTES = 5;
+    private final Map<String, CachedGroupMembers> groupMembersCache = new ConcurrentHashMap<>();
+    /** 会话列表缓存（key: baseUrl:userId:userType），TTL 2 分钟 */
+    private static final long SUBSCRIPTIONS_CACHE_MINUTES = 2;
+    private final Map<String, CachedSubscriptions> subscriptionsCache = new ConcurrentHashMap<>();
+    /** 房间最后消息缓存（roomId -> msg+ts），TTL 2 分钟，RC subscriptions.get 不包含 lastMessage 需单独拉取 */
+    private static final long LAST_MSG_CACHE_MINUTES = 2;
+    private final Map<String, CachedLastMessage> lastMessageCache = new ConcurrentHashMap<>();
+    /** 管理员登录结果缓存 */
+    private volatile RcLoginResult cachedAdminLogin;
+    private volatile long cachedAdminLoginTs;
+    private volatile String cachedAdminLoginKey;
+    /** 用户 Token 缓存（key: baseUrl:yudaoUserId:userType），避免并发时多次 login 触发 429 */
+    private final Map<String, CachedUserToken> userTokenCache = new ConcurrentHashMap<>();
 
     @Resource
     private RocketChatProperties rocketChatProperties;
@@ -66,6 +90,8 @@ public class RocketChatServiceImpl implements RocketChatService {
     @Resource
     private RocketChatGroupAnnouncementMapper rocketChatGroupAnnouncementMapper;
     @Resource
+    private RocketChatRecallRecordMapper rocketChatRecallRecordMapper;
+    @Resource
     private AdminUserService adminUserService;
     @Resource
     @Qualifier("rocketChatRestTemplate")
@@ -75,7 +101,20 @@ public class RocketChatServiceImpl implements RocketChatService {
     public RocketChatTokenRespVO getOrCreateToken(Long yudaoUserId, Integer userType) {
         if (!checkConfig()) return null;
         String baseUrl = getBaseUrl();
+        String cacheKey = baseUrl + ":" + yudaoUserId + ":" + (userType != null ? userType : 0);
         try {
+            CachedUserToken cached = userTokenCache.get(cacheKey);
+            if (cached != null) {
+                long ageMs = System.currentTimeMillis() - cached.cachedAt;
+                if (ageMs < TOKEN_CACHE_MINUTES * 60 * 1000L) {
+                    RocketChatTokenRespVO vo = new RocketChatTokenRespVO();
+                    vo.setAuthToken(cached.result.authToken);
+                    vo.setUserId(cached.result.userId);
+                    vo.setServerUrl(baseUrl);
+                    return vo;
+                }
+                userTokenCache.remove(cacheKey);
+            }
             RocketChatUserDO mapping = rocketChatUserMapper.selectByUserIdAndUserType(yudaoUserId, userType);
             String rcUsername = ensureRcUser(yudaoUserId, userType, baseUrl, mapping);
             if (rcUsername == null) return null;
@@ -91,6 +130,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                     return null;
                 }
             }
+            userTokenCache.put(cacheKey, new CachedUserToken(userLogin, System.currentTimeMillis()));
             RocketChatTokenRespVO vo = new RocketChatTokenRespVO();
             vo.setAuthToken(userLogin.authToken);
             vo.setUserId(userLogin.userId);
@@ -100,6 +140,181 @@ public class RocketChatServiceImpl implements RocketChatService {
             log.error("[RocketChat] getOrCreateToken 异常 yudaoUserId={}", yudaoUserId, e);
             return null;
         }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> getSubscriptions(Long yudaoUserId, Integer userType, boolean forceRefresh) {
+        if (!checkConfig()) return List.of();
+        String baseUrl = getBaseUrl();
+        String cacheKey = baseUrl + ":" + yudaoUserId + ":" + (userType != null ? userType : 0);
+        CachedSubscriptions cached = subscriptionsCache.get(cacheKey);
+        if (!forceRefresh && cached != null) {
+            long ageMs = System.currentTimeMillis() - cached.cachedAt;
+            if (ageMs < SUBSCRIPTIONS_CACHE_MINUTES * 60 * 1000L) return cached.data;
+            subscriptionsCache.remove(cacheKey);
+        } else if (forceRefresh) {
+            subscriptionsCache.remove(cacheKey);
+        }
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return List.of();
+        String url = baseUrl + "/api/v1/subscriptions.get";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        try {
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+            if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) return List.of();
+            Map<String, Object> body = resp.getBody();
+            Object list = body.get("update") != null ? body.get("update") : body.get("subscriptions");
+            if (!(list instanceof List)) return List.of();
+            List<Map<String, Object>> result = (List<Map<String, Object>>) list;
+            result = result.stream()
+                    .filter(m -> m.get("rid") != null && m.get("name") != null)
+                    .filter(m -> {
+                        String name = String.valueOf(m.get("name")).trim();
+                        return !"GENERAL".equalsIgnoreCase(name);
+                    })
+                    .collect(Collectors.toList());
+            enrichSubscriptionsWithLastMessage(result, tokenVo, baseUrl);
+            subscriptionsCache.put(cacheKey, new CachedSubscriptions(result, System.currentTimeMillis()));
+            return result;
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            log.warn("[RocketChat] subscriptions.get 429 限流");
+            return (cached != null) ? cached.data : List.of();
+        } catch (Exception e) {
+            log.warn("[RocketChat] subscriptions.get 失败", e);
+            return List.of();
+        }
+    }
+
+    /** 单次补齐上限，优先展示最近活跃的会话，其余依赖缓存或下次刷新 */
+    private static final int LAST_MSG_ENRICH_LIMIT = 12;
+
+    /** RC subscriptions.get 不包含 lastMessage，按 ts 排序后并行补齐（最多 12 个），减少首屏等待 */
+    private void enrichSubscriptionsWithLastMessage(List<Map<String, Object>> subscriptions,
+            RocketChatTokenRespVO tokenVo, String baseUrl) {
+        if (subscriptions == null || tokenVo == null) return;
+        String urlBase = baseUrl.replaceAll("/$", "");
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+
+        List<Map<String, Object>> toEnrich = new ArrayList<>();
+        for (Map<String, Object> sub : subscriptions) {
+            String rid = (String) sub.get("rid");
+            String t = (String) sub.get("t");
+            if (StrUtil.isBlank(rid)) continue;
+            if (sub.get("lastMessage") != null) continue;
+
+            CachedLastMessage cached = lastMessageCache.get(rid);
+            if (cached != null) {
+                long ageMs = System.currentTimeMillis() - cached.cachedAt;
+                if (ageMs < LAST_MSG_CACHE_MINUTES * 60 * 1000L) {
+                    sub.put("lastMessage", cached.data);
+                    continue;
+                }
+                lastMessageCache.remove(rid);
+            }
+            toEnrich.add(sub);
+        }
+
+        toEnrich.sort((a, b) -> {
+            Object ats = a.get("ts");
+            Object bts = b.get("ts");
+            if (ats == null && bts == null) return 0;
+            if (ats == null) return 1;
+            if (bts == null) return -1;
+            return String.valueOf(bts).compareTo(String.valueOf(ats));
+        });
+
+        int limit = Math.min(LAST_MSG_ENRICH_LIMIT, toEnrich.size());
+        List<Map<String, Object>> batch = toEnrich.subList(0, limit);
+
+        batch.parallelStream().forEach(sub -> {
+            String rid = (String) sub.get("rid");
+            String t = (String) sub.get("t");
+            String path = "d".equals(t) ? "im.history" : "p".equals(t) ? "groups.history" : "channels.history";
+            String url = UriComponentsBuilder.fromHttpUrl(urlBase + "/api/v1/" + path)
+                    .queryParam("roomId", rid)
+                    .queryParam("count", 1)
+                    .queryParam("sort", toJsonString(Map.of("ts", -1)))
+                    .build().toUriString();
+            try {
+                ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+                if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) return;
+                Object msgs = resp.getBody().get("messages");
+                if (!(msgs instanceof List) || ((List<?>) msgs).isEmpty()) return;
+                @SuppressWarnings("unchecked")
+                Map<String, Object> msg = (Map<String, Object>) ((List<?>) msgs).get(0);
+                Map<String, Object> lm = new HashMap<>();
+                lm.put("msg", msg.get("msg"));
+                lm.put("ts", msg.get("ts"));
+                lm.put("u", msg.get("u"));
+                if (msg.get("attachments") != null) lm.put("attachments", msg.get("attachments"));
+                sub.put("lastMessage", lm);
+                lastMessageCache.put(rid, new CachedLastMessage(lm, System.currentTimeMillis()));
+            } catch (Exception e) {
+                log.trace("[RocketChat] lastMessage 拉取失败 rid={}", rid, e);
+            }
+        });
+    }
+
+    /** 客户端发送消息后调用，更新 lastMessage 缓存并失效 subscriptions 缓存，下次列表刷新可立即展示 */
+    @Override
+    public void updateLastMessageCache(Long yudaoUserId, Integer userType, String roomId, String msg, Object ts) {
+        if (StrUtil.isBlank(roomId)) return;
+        String preview = msg != null && msg.length() > 200 ? msg.substring(0, 200) + "…" : msg;
+        Map<String, Object> lm = new HashMap<>();
+        lm.put("msg", preview);
+        lm.put("ts", ts);
+        lastMessageCache.put(roomId, new CachedLastMessage(lm, System.currentTimeMillis()));
+        if (checkConfig()) invalidateSubscriptionsCache(getBaseUrl(), yudaoUserId, userType);
+    }
+
+    @Override
+    public RocketChatInitRespVO getImInit(Long yudaoUserId, Integer userType) {
+        if (!checkConfig()) return null;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return null;
+        List<Map<String, Object>> subs = getSubscriptions(yudaoUserId, userType, false);
+        List<String> roomIds = subs.stream()
+                .map(m -> (String) m.get("rid"))
+                .filter(rid -> rid != null && !rid.isEmpty())
+                .collect(Collectors.toList());
+        Map<String, RocketChatGroupUserSettingsRespVO> batchSettings = roomIds.isEmpty()
+                ? Map.of() : getBatchUserSettings(yudaoUserId, userType, roomIds);
+        List<String> groupRids = subs.stream()
+                .filter(m -> "p".equals(m.get("t")) || "c".equals(m.get("t")))
+                .map(m -> (String) m.get("rid"))
+                .filter(rid -> rid != null && !rid.isEmpty())
+                .collect(Collectors.toList());
+        Map<String, String> groupNames = groupRids.isEmpty() ? Map.of() : getGroupDisplayNames(groupRids);
+
+        RocketChatInitRespVO vo = new RocketChatInitRespVO();
+        RocketChatInitRespVO.TokenInfo ti = new RocketChatInitRespVO.TokenInfo();
+        ti.setAuthToken(tokenVo.getAuthToken());
+        ti.setUserId(tokenVo.getUserId());
+        ti.setServerUrl(tokenVo.getServerUrl());
+        vo.setToken(ti);
+        vo.setSubscriptions(subs);
+        Map<String, RocketChatInitRespVO.RoomSettingsInfo> roomSettings = new HashMap<>();
+        for (Map.Entry<String, RocketChatGroupUserSettingsRespVO> e : batchSettings.entrySet()) {
+            RocketChatGroupUserSettingsRespVO s = e.getValue();
+            if (s == null) continue;
+            RocketChatInitRespVO.RoomSettingsInfo rsi = new RocketChatInitRespVO.RoomSettingsInfo();
+            rsi.setMute(s.getMute());
+            rsi.setPin(s.getPin());
+            roomSettings.put(e.getKey(), rsi);
+        }
+        vo.setRoomSettings(roomSettings);
+        vo.setGroupDisplayNames(groupNames);
+        return vo;
+    }
+
+    private void invalidateSubscriptionsCache(String baseUrl, Long yudaoUserId, Integer userType) {
+        String cacheKey = baseUrl + ":" + yudaoUserId + ":" + (userType != null ? userType : 0);
+        subscriptionsCache.remove(cacheKey);
     }
 
     @Override
@@ -141,6 +356,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                         String displayName = targetUser != null
                                 ? StrUtil.blankToDefault(targetUser.getNickname(), targetUser.getUsername())
                                 : targetRcUsername;
+                        invalidateSubscriptionsCache(baseUrl, currentUserId, userType);
                         RocketChatDmRespVO vo = new RocketChatDmRespVO();
                         vo.setRoomId(roomId);
                         vo.setDisplayName(displayName);
@@ -210,6 +426,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                         groupDisplayNameCache.put(roomId, displayName);
                         saveGroupDisplayName(roomId, displayName);
                         RocketChatGroupRespVO vo = new RocketChatGroupRespVO();
+                        invalidateSubscriptionsCache(baseUrl, currentUserId, userType);
                         vo.setRoomId(roomId);
                         vo.setName(displayName);
                         log.info("[RocketChat] createGroup 成功 roomId={}, displayName={}, members={}", roomId, displayName, memberRcUsernames.size());
@@ -284,12 +501,22 @@ public class RocketChatServiceImpl implements RocketChatService {
         headers.set("X-User-Id", tokenVo.getUserId());
         headers.setContentType(MediaType.APPLICATION_JSON);
         try {
+            return doProxyRequest(url, req, headers, false);
+        } catch (Exception e) {
+            log.warn("[RocketChat] proxy 失败 path={}", req.getPath(), e);
+            return null;
+        }
+    }
+
+    private Object doProxyRequest(String baseUrl, RocketChatProxyReqVO req, HttpHeaders headers, boolean isRetry) {
+        String url = baseUrl;
+        if ("GET".equalsIgnoreCase(req.getMethod()) && req.getParams() != null && !req.getParams().isEmpty()) {
+            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(baseUrl);
+            req.getParams().forEach((k, v) -> builder.queryParam(k, v));
+            url = builder.build().toUriString();
+        }
+        try {
             if ("GET".equalsIgnoreCase(req.getMethod())) {
-                if (req.getParams() != null && !req.getParams().isEmpty()) {
-                    UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
-                    req.getParams().forEach((k, v) -> builder.queryParam(k, v));
-                    url = builder.build().toUriString();
-                }
                 ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
                 return resp.getBody();
             } else {
@@ -297,8 +524,18 @@ public class RocketChatServiceImpl implements RocketChatService {
                 ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
                 return resp.getBody();
             }
-        } catch (Exception e) {
-            log.warn("[RocketChat] proxy 失败 path={}", req.getPath(), e);
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            if (!isRetry) {
+                log.warn("[RocketChat] proxy 429 限流，40 秒后重试 path={}", req.getPath());
+                try {
+                    Thread.sleep(40000);
+                    return doProxyRequest(baseUrl, req, headers, true);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+            log.warn("[RocketChat] proxy 429 限流（已重试）path={}", req.getPath());
             return null;
         }
     }
@@ -440,19 +677,63 @@ public class RocketChatServiceImpl implements RocketChatService {
     }
 
     @Override
-    public Map<String, Object> getGroupMembers(Long yudaoUserId, Integer userType, String roomId) {
+    public Map<String, Object> getGroupMembers(Long yudaoUserId, Integer userType, String roomId, String roomType) {
+        if (StrUtil.isBlank(roomId)) return null;
+        String cacheKey = roomId + ":" + (roomType != null ? roomType : "");
+        CachedGroupMembers cached = groupMembersCache.get(cacheKey);
+        if (cached != null) {
+            long ageMs = System.currentTimeMillis() - cached.cachedAt;
+            if (ageMs < GROUP_MEMBERS_CACHE_MINUTES * 60 * 1000L) return cached.data;
+            groupMembersCache.remove(cacheKey);
+        }
+        Map<String, Object> result = doGetGroupMembers(yudaoUserId, userType, roomId, roomType, false);
+        if (result != null) groupMembersCache.put(cacheKey, new CachedGroupMembers(result, System.currentTimeMillis()));
+        return result;
+    }
+
+    /** p=groups.members，c=channels.members；null 时先 groups 再 channels（应对 GENERAL 等频道） */
+    private Map<String, Object> doGetGroupMembers(Long yudaoUserId, Integer userType, String roomId, String roomType, boolean isRetry) {
         RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
-        if (tokenVo == null || StrUtil.isBlank(roomId)) return null;
+        if (tokenVo == null) return null;
         String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
-        String url = baseUrl + "/api/v1/groups.members?roomId=" + roomId;
+
+        boolean useChannels = "c".equalsIgnoreCase(roomType);
+        boolean useGroups = "p".equalsIgnoreCase(roomType);
+        if (!useChannels && !useGroups) {
+            useGroups = true; // 默认先试 groups
+        }
+
+        String path = useChannels ? "channels.members" : "groups.members";
+        String url = baseUrl + "/api/v1/" + path + "?roomId=" + roomId;
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Auth-Token", tokenVo.getAuthToken());
         headers.set("X-User-Id", tokenVo.getUserId());
         try {
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
             return resp.getStatusCode().is2xxSuccessful() ? resp.getBody() : null;
+        } catch (HttpClientErrorException.BadRequest e) {
+            String errBody = e.getResponseBodyAsString();
+            if (errBody != null && errBody.contains("error-room-not-found") && useGroups && !useChannels && roomType == null) {
+                log.debug("[RocketChat] groups.members 未找到（可能是频道），尝试 channels.members roomId={}", roomId);
+                return doGetGroupMembers(yudaoUserId, userType, roomId, "c", false);
+            }
+            log.warn("[RocketChat] {}.members 失败 roomId={}", path, roomId, e);
+            return null;
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            if (!isRetry) {
+                log.warn("[RocketChat] {}.members 429 限流，40 秒后重试 roomId={}", path, roomId);
+                try {
+                    Thread.sleep(40000);
+                    return doGetGroupMembers(yudaoUserId, userType, roomId, roomType, true);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+            log.warn("[RocketChat] {}.members 429 限流（已重试）roomId={}", path, roomId);
+            return null;
         } catch (Exception e) {
-            log.warn("[RocketChat] groups.members 失败 roomId={}", roomId, e);
+            log.warn("[RocketChat] {}.members 失败 roomId={}", path, roomId, e);
             return null;
         }
     }
@@ -549,6 +830,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                 log.warn("[RocketChat] groups.invite 异常 roomId={}, userId={}", roomId, memberId, e);
             }
         }
+        groupMembersCache.remove(roomId);
         return true;
     }
 
@@ -573,6 +855,26 @@ public class RocketChatServiceImpl implements RocketChatService {
     }
 
     /**
+     * 获取管理员登录结果（带缓存，减少 RC 429 限流）
+     */
+    private RcLoginResult getAdminLogin(String baseUrl) {
+        String key = baseUrl + ":" + rocketChatProperties.getAdminUsername();
+        if (key.equals(cachedAdminLoginKey) && cachedAdminLogin != null) {
+            long ageMs = System.currentTimeMillis() - cachedAdminLoginTs;
+            if (ageMs < TOKEN_CACHE_MINUTES * 60 * 1000L) {
+                return cachedAdminLogin;
+            }
+        }
+        RcLoginResult result = login(baseUrl, rocketChatProperties.getAdminUsername(), rocketChatProperties.getAdminPassword());
+        if (result != null) {
+            cachedAdminLogin = result;
+            cachedAdminLoginTs = System.currentTimeMillis();
+            cachedAdminLoginKey = key;
+        }
+        return result;
+    }
+
+    /**
      * 确保指定芋道用户在 RC 中存在，返回 RC 用户名；不存在则自动创建。
      */
     private String ensureRcUser(Long yudaoUserId, Integer userType, String baseUrl, RocketChatUserDO existingMapping) {
@@ -580,8 +882,8 @@ public class RocketChatServiceImpl implements RocketChatService {
         if (existingMapping != null) {
             return rcUsername;
         }
-        // 管理员登录
-        RcLoginResult adminLogin = login(baseUrl, rocketChatProperties.getAdminUsername(), rocketChatProperties.getAdminPassword());
+        // 管理员登录（带缓存，减少 429 限流）
+        RcLoginResult adminLogin = getAdminLogin(baseUrl);
         if (adminLogin == null) {
             log.warn("[RocketChat] 管理员登录失败");
             return null;
@@ -623,7 +925,7 @@ public class RocketChatServiceImpl implements RocketChatService {
      */
     private RcLoginResult tryRepairAndLogin(String baseUrl, Long yudaoUserId, Integer userType,
                                            String rcUsername, String derivedPassword, RocketChatUserDO mapping) {
-        RcLoginResult adminLogin = login(baseUrl, rocketChatProperties.getAdminUsername(), rocketChatProperties.getAdminPassword());
+        RcLoginResult adminLogin = getAdminLogin(baseUrl);
         if (adminLogin == null) {
             log.warn("[RocketChat] 管理员登录失败（无法修复用户密码） rcUsername={}", rcUsername);
             return null;
@@ -720,6 +1022,10 @@ public class RocketChatServiceImpl implements RocketChatService {
     }
 
     private RcLoginResult login(String baseUrl, String user, String password) {
+        return doLogin(baseUrl, user, password, false);
+    }
+
+    private RcLoginResult doLogin(String baseUrl, String user, String password, boolean isRetry) {
         String url = baseUrl + "/api/v1/login";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -727,22 +1033,45 @@ public class RocketChatServiceImpl implements RocketChatService {
         HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
         try {
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
-            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                Object status = resp.getBody().get("status");
-                Object data = resp.getBody().get("data");
-                if ("success".equals(status) && data instanceof Map) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> dataMap = (Map<String, Object>) data;
-                    String authToken = (String) dataMap.get("authToken");
-                    String userId = (String) dataMap.get("userId");
-                    if (authToken != null && userId != null) {
-                        return new RcLoginResult(authToken, userId);
-                    }
+            return parseLoginResponse(baseUrl, user, resp, url);
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            if (!isRetry) {
+                log.warn("[RocketChat] login 429 限流，25 秒后重试 user={}", user);
+                try {
+                    Thread.sleep(25000);
+                    return doLogin(baseUrl, user, password, true);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return null;
                 }
             }
+            log.warn("[RocketChat] login 429 限流（已重试）user={}, error={}", user, e.getMessage());
+            return null;
         } catch (Exception e) {
-            log.debug("[RocketChat] login 失败 user={}", user, e);
+            log.warn("[RocketChat] login 请求异常 user={}, url={}, error={}。请确认 RC 服务可访问、网络正常", user, url, e.getMessage(), e);
+            return null;
         }
+    }
+
+    private RcLoginResult parseLoginResponse(String baseUrl, String user, ResponseEntity<Map> resp, String url) {
+        if (resp != null && resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+            Object status = resp.getBody().get("status");
+            Object data = resp.getBody().get("data");
+            if ("success".equals(status) && data instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> dataMap = (Map<String, Object>) data;
+                String authToken = (String) dataMap.get("authToken");
+                String userId = (String) dataMap.get("userId");
+                if (authToken != null && userId != null) {
+                    return new RcLoginResult(authToken, userId);
+                }
+            }
+        }
+        Map<?, ?> respBody = resp != null ? resp.getBody() : null;
+        Object errorMsg = respBody != null ? respBody.get("message") : null;
+        Object rcStatus = respBody != null ? respBody.get("status") : null;
+        log.warn("[RocketChat] login 失败 user={}, serverUrl={}, httpStatus={}, rcStatus={}, message={}",
+                user, baseUrl, resp != null ? resp.getStatusCode() : "null", rcStatus, errorMsg);
         return null;
     }
 
@@ -794,6 +1123,47 @@ public class RocketChatServiceImpl implements RocketChatService {
         RcLoginResult(String authToken, String userId) {
             this.authToken = authToken;
             this.userId = userId;
+        }
+    }
+
+    /** 用户 Token 缓存项 */
+    private static class CachedUserToken {
+        final RcLoginResult result;
+        final long cachedAt;
+
+        CachedUserToken(RcLoginResult result, long cachedAt) {
+            this.result = result;
+            this.cachedAt = cachedAt;
+        }
+    }
+
+    private static class CachedGroupMembers {
+        final Map<String, Object> data;
+        final long cachedAt;
+
+        CachedGroupMembers(Map<String, Object> data, long cachedAt) {
+            this.data = data;
+            this.cachedAt = cachedAt;
+        }
+    }
+
+    private static class CachedSubscriptions {
+        final List<Map<String, Object>> data;
+        final long cachedAt;
+
+        CachedSubscriptions(List<Map<String, Object>> data, long cachedAt) {
+            this.data = data;
+            this.cachedAt = cachedAt;
+        }
+    }
+
+    private static class CachedLastMessage {
+        final Map<String, Object> data;
+        final long cachedAt;
+
+        CachedLastMessage(Map<String, Object> data, long cachedAt) {
+            this.data = data;
+            this.cachedAt = cachedAt;
         }
     }
 
@@ -911,5 +1281,149 @@ public class RocketChatServiceImpl implements RocketChatService {
             rocketChatGroupAnnouncementMapper.updateById(update);
         }
         return true;
+    }
+
+    /** 超过此时长的消息不可撤回/编辑（毫秒） */
+    private static final long RECALL_EDIT_MAX_AGE_MS = 3L * 60 * 1000;
+
+    /** 获取消息并校验：本人发送且 3 分钟内，否则返回 null */
+    private Map<String, Object> fetchAndValidateMessageForRecall(RocketChatTokenRespVO tokenVo, String msgId) {
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = baseUrl + "/api/v1/chat.getMessage?msgId=" + msgId;
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        try {
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+            Map<?, ?> body = resp.getBody();
+            if (body == null) return null;
+            Object msgObj = body.get("message");
+            if (!(msgObj instanceof Map)) return null;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> msg = (Map<String, Object>) msgObj;
+            Object uObj = msg.get("u");
+            if (!(uObj instanceof Map)) return null;
+            String senderId = ((Map<?, ?>) uObj).get("_id") != null ? ((Map<?, ?>) uObj).get("_id").toString() : null;
+            if (!tokenVo.getUserId().equals(senderId)) {
+                log.debug("[RocketChat] 撤回/编辑校验失败：非本人消息 msgId={}", msgId);
+                return null;
+            }
+            Object tsObj = msg.get("ts");
+            if (tsObj == null) return null;
+            long tsMs;
+            if (tsObj instanceof String) {
+                tsMs = java.time.Instant.parse((String) tsObj).toEpochMilli();
+            } else if (tsObj instanceof Number) {
+                long v = ((Number) tsObj).longValue();
+                tsMs = v < 1_000_000_000_000L ? v * 1000 : v; // 秒 or 毫秒
+            } else {
+                return null;
+            }
+            if (System.currentTimeMillis() - tsMs > RECALL_EDIT_MAX_AGE_MS) {
+                log.debug("[RocketChat] 撤回/编辑校验失败：消息超过3分钟 msgId={}", msgId);
+                return null;
+            }
+            return msg;
+        } catch (Exception e) {
+            log.warn("[RocketChat] chat.getMessage 失败 msgId={}", msgId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public Boolean deleteMessage(Long yudaoUserId, Integer userType, String msgId, String roomId) {
+        if (StrUtil.isBlank(msgId) || StrUtil.isBlank(roomId)) return false;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return false;
+        Map<String, Object> msg = fetchAndValidateMessageForRecall(tokenVo, msgId);
+        if (msg == null) return false;
+        String originalMsg = msg.get("msg") != null ? String.valueOf(msg.get("msg")) : "";
+        Object tsObj = msg.get("ts");
+        String msgTs = tsObj != null ? String.valueOf(tsObj) : "";
+
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = baseUrl + "/api/v1/chat.delete";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        try {
+            Map<String, Object> body = Map.of("msgId", msgId, "roomId", roomId);
+            HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            boolean success = Boolean.TRUE.equals(resp.getBody() != null ? resp.getBody().get("success") : null);
+            if (success) {
+                saveRecallRecord(roomId, msgId, originalMsg, msgTs, yudaoUserId);
+                String recalledAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                updateLastMessageCache(yudaoUserId, userType, roomId, "你撤回了一条消息", recalledAt);
+            }
+            return success;
+        } catch (Exception e) {
+            log.warn("[RocketChat] chat.delete 失败 msgId={}, roomId={}", msgId, roomId, e);
+            return false;
+        }
+    }
+
+    /** 保存撤回记录到 DB，供消息列表 lastMessage 及后续历史合并 */
+    private void saveRecallRecord(String roomId, String msgId, String originalMsg, String msgTs, Long yudaoUserId) {
+        try {
+            RocketChatRecallRecordDO record = RocketChatRecallRecordDO.builder()
+                    .roomId(roomId)
+                    .msgId(msgId)
+                    .originalMsg(StrUtil.isNotBlank(originalMsg) ? originalMsg : null)
+                    .msgTs(msgTs)
+                    .recalledAt(LocalDateTime.now())
+                    .userId(yudaoUserId)
+                    .build();
+            rocketChatRecallRecordMapper.insert(record);
+        } catch (Exception e) {
+            log.warn("[RocketChat] 保存撤回记录失败 roomId={}, msgId={}", roomId, msgId, e);
+        }
+    }
+
+    @Override
+    public Object updateMessage(Long yudaoUserId, Integer userType, String msgId, String roomId, String text) {
+        if (StrUtil.isBlank(msgId) || StrUtil.isBlank(roomId) || text == null) return null;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return null;
+        if (fetchAndValidateMessageForRecall(tokenVo, msgId) == null) return null;
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = baseUrl + "/api/v1/chat.update";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        try {
+            Map<String, Object> body = Map.of("msgId", msgId, "roomId", roomId, "text", text);
+            HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            if (resp.getBody() != null && Boolean.TRUE.equals(resp.getBody().get("success"))) {
+                return resp.getBody().get("message");
+            }
+            return null;
+        } catch (Exception e) {
+            log.warn("[RocketChat] chat.update 失败 msgId={}, roomId={}", msgId, roomId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public Object getMessageReadReceipts(Long yudaoUserId, Integer userType, String messageId) {
+        if (StrUtil.isBlank(messageId)) return null;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return null;
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/api/v1/chat.getMessageReadReceipts")
+                .queryParam("messageId", messageId).build().toUriString();
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        try {
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+            return resp.getBody();
+        } catch (Exception e) {
+            log.warn("[RocketChat] chat.getMessageReadReceipts 失败 messageId={}", messageId, e);
+            return null;
+        }
     }
 }
