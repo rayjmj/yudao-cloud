@@ -14,13 +14,19 @@ import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatT
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupAnnouncementDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupDisplayNameDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatGroupUserSettingsDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatHiddenRoomsDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatRecallPlaceholdersDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatRecallRecordDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatUserDraftsDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatUserDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupAnnouncementMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupDisplayNameMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatRecallRecordMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupUserSettingsMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatHiddenRoomsMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatRecallPlaceholdersMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserDraftsMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserMapper;
 import cn.iocoder.yudao.module.system.framework.rocketchat.config.RocketChatProperties;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
@@ -43,7 +49,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 
 import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.toJsonString;
 
@@ -81,6 +92,11 @@ public class RocketChatServiceImpl implements RocketChatService {
     /** 已读回执缓存（messageId -> 结果），TTL 45 秒，避免反复进入聊天触发 RC 429 */
     private static final long READ_RECEIPTS_CACHE_SECONDS = 45;
     private final Map<String, CachedReadReceipts> readReceiptsCache = new ConcurrentHashMap<>();
+    /** RC 代理并发限流：最多 3 个并发请求，避免预取/多 tab 打爆 RC 429 */
+    private final Semaphore proxySemaphore = new Semaphore(3);
+    /** history 接口短缓存（roomId -> 结果+时间），TTL 45 秒，减少预取触发的重复请求 */
+    private static final long HISTORY_CACHE_SECONDS = 45;
+    private final Map<String, CachedProxyResult> historyProxyCache = new ConcurrentHashMap<>();
 
     @Resource
     private RocketChatProperties rocketChatProperties;
@@ -94,6 +110,12 @@ public class RocketChatServiceImpl implements RocketChatService {
     private RocketChatGroupAnnouncementMapper rocketChatGroupAnnouncementMapper;
     @Resource
     private RocketChatRecallRecordMapper rocketChatRecallRecordMapper;
+    @Resource
+    private RocketChatHiddenRoomsMapper rocketChatHiddenRoomsMapper;
+    @Resource
+    private RocketChatUserDraftsMapper rocketChatUserDraftsMapper;
+    @Resource
+    private RocketChatRecallPlaceholdersMapper rocketChatRecallPlaceholdersMapper;
     @Resource
     private AdminUserService adminUserService;
     @Resource
@@ -498,17 +520,60 @@ public class RocketChatServiceImpl implements RocketChatService {
         if (!path.startsWith("/api/v1")) {
             path = "/api/v1" + path;
         }
-        String url = baseUrl + path;
+
+        // history 接口短缓存，减少预取触发的重复请求
+        if ("GET".equalsIgnoreCase(req.getMethod()) && isHistoryPath(path)) {
+            String cacheKey = buildHistoryCacheKey(baseUrl, yudaoUserId, path, req.getParams());
+            CachedProxyResult cached = historyProxyCache.get(cacheKey);
+            if (cached != null) {
+                long ageMs = System.currentTimeMillis() - cached.cachedAt;
+                if (ageMs < HISTORY_CACHE_SECONDS * 1000L) {
+                    return cached.data;
+                }
+                historyProxyCache.remove(cacheKey);
+            }
+        }
+
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Auth-Token", tokenVo.getAuthToken());
         headers.set("X-User-Id", tokenVo.getUserId());
         headers.setContentType(MediaType.APPLICATION_JSON);
+
         try {
-            return doProxyRequest(url, req, headers, false);
+            if (!proxySemaphore.tryAcquire(5, TimeUnit.SECONDS)) {
+                log.warn("[RocketChat] proxy 队列满，跳过 path={}", req.getPath());
+                return null;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.warn("[RocketChat] proxy 获取信号量被中断 path={}", req.getPath());
+            return null;
+        }
+        try {
+            String url = baseUrl + path;
+            Object result = doProxyRequest(url, req, headers, false);
+            if (result != null && "GET".equalsIgnoreCase(req.getMethod()) && isHistoryPath(path)) {
+                String cacheKey = buildHistoryCacheKey(baseUrl, yudaoUserId, path, req.getParams());
+                historyProxyCache.put(cacheKey, new CachedProxyResult(result, System.currentTimeMillis()));
+            }
+            return result;
         } catch (Exception e) {
             log.warn("[RocketChat] proxy 失败 path={}", req.getPath(), e);
             return null;
+        } finally {
+            proxySemaphore.release();
         }
+    }
+
+    private boolean isHistoryPath(String path) {
+        return path.contains("im.history") || path.contains("groups.history") || path.contains("channels.history");
+    }
+
+    private String buildHistoryCacheKey(String baseUrl, Long userId, String path, Map<String, Object> params) {
+        String rid = params != null ? String.valueOf(params.get("roomId")) : "";
+        String count = params != null ? String.valueOf(params.get("count")) : "";
+        String latest = params != null ? String.valueOf(params.get("latest")) : "";
+        return baseUrl + ":" + userId + ":" + path + ":" + rid + ":" + count + ":" + latest;
     }
 
     private Object doProxyRequest(String baseUrl, RocketChatProxyReqVO req, HttpHeaders headers, boolean isRetry) {
@@ -523,15 +588,18 @@ public class RocketChatServiceImpl implements RocketChatService {
                 ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
                 return resp.getBody();
             } else {
-                HttpEntity<Object> entity = new HttpEntity<>(req.getParams() != null ? req.getParams() : Map.of(), headers);
+                // POST: 优先使用 body（如 chat.sendMessage），无则使用 params
+                Object postBody = (req.getBody() != null && !req.getBody().isEmpty())
+                        ? req.getBody() : (req.getParams() != null ? req.getParams() : Map.of());
+                HttpEntity<Object> entity = new HttpEntity<>(postBody, headers);
                 ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
                 return resp.getBody();
             }
         } catch (HttpClientErrorException.TooManyRequests e) {
             if (!isRetry) {
-                log.warn("[RocketChat] proxy 429 限流，40 秒后重试 path={}", req.getPath());
+                log.warn("[RocketChat] proxy 429 限流，3 秒后重试 path={}", req.getPath());
                 try {
-                    Thread.sleep(40000);
+                    Thread.sleep(3000);
                     return doProxyRequest(baseUrl, req, headers, true);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
@@ -1180,6 +1248,16 @@ public class RocketChatServiceImpl implements RocketChatService {
         }
     }
 
+    private static class CachedProxyResult {
+        final Object data;
+        final long cachedAt;
+
+        CachedProxyResult(Object data, long cachedAt) {
+            this.data = data;
+            this.cachedAt = cachedAt;
+        }
+    }
+
     private static class RcUserInfo {
         final String id;
         final String username;
@@ -1445,6 +1523,93 @@ public class RocketChatServiceImpl implements RocketChatService {
         } catch (Exception e) {
             log.warn("[RocketChat] chat.getMessageReadReceipts 失败 messageId={}", messageId, e);
             return null;
+        }
+    }
+
+    @Override
+    public List<String> getHiddenRoomIds(Long yudaoUserId, Integer userType) {
+        if (yudaoUserId == null) return List.of();
+        RocketChatHiddenRoomsDO row = rocketChatHiddenRoomsMapper.selectByUserId(yudaoUserId);
+        if (row == null || StrUtil.isBlank(row.getRids())) return List.of();
+        try {
+            List<String> list = JsonUtils.parseArray(row.getRids(), String.class);
+            return list != null ? list : List.of();
+        } catch (Exception e) {
+            log.warn("[RocketChat] 解析 hidden rids JSON 失败 userId={}", yudaoUserId, e);
+            return List.of();
+        }
+    }
+
+    @Override
+    public void setHiddenRoomIds(Long yudaoUserId, Integer userType, List<String> rids) {
+        if (yudaoUserId == null) return;
+        String ridsJson = (rids != null && !rids.isEmpty()) ? toJsonString(rids) : "[]";
+        RocketChatHiddenRoomsDO existing = rocketChatHiddenRoomsMapper.selectByUserId(yudaoUserId);
+        if (existing != null) {
+            existing.setRids(ridsJson);
+            rocketChatHiddenRoomsMapper.updateById(existing);
+        } else {
+            RocketChatHiddenRoomsDO insert = RocketChatHiddenRoomsDO.builder()
+                    .userId(yudaoUserId)
+                    .rids(ridsJson)
+                    .build();
+            rocketChatHiddenRoomsMapper.insert(insert);
+        }
+    }
+
+    @Override
+    public Map<String, String> getDrafts(Long yudaoUserId, Integer userType) {
+        if (yudaoUserId == null) return Map.of();
+        RocketChatUserDraftsDO row = rocketChatUserDraftsMapper.selectByUserId(yudaoUserId);
+        if (row == null || StrUtil.isBlank(row.getDrafts())) return Map.of();
+        try {
+            Map<String, String> map = JsonUtils.parseObject(row.getDrafts(), new TypeReference<Map<String, String>>() {});
+            return map != null ? map : Map.of();
+        } catch (Exception e) {
+            log.warn("[RocketChat] 解析 drafts JSON 失败 userId={}", yudaoUserId, e);
+            return Map.of();
+        }
+    }
+
+    @Override
+    public void setDrafts(Long yudaoUserId, Integer userType, Map<String, String> drafts) {
+        if (yudaoUserId == null) return;
+        String draftsJson = (drafts != null && !drafts.isEmpty()) ? toJsonString(drafts) : "{}";
+        RocketChatUserDraftsDO existing = rocketChatUserDraftsMapper.selectByUserId(yudaoUserId);
+        if (existing != null) {
+            existing.setDrafts(draftsJson);
+            rocketChatUserDraftsMapper.updateById(existing);
+        } else {
+            RocketChatUserDraftsDO insert = RocketChatUserDraftsDO.builder()
+                    .userId(yudaoUserId)
+                    .drafts(draftsJson)
+                    .build();
+            rocketChatUserDraftsMapper.insert(insert);
+        }
+    }
+
+    @Override
+    public String getRecallPlaceholdersJson(Long yudaoUserId, Integer userType) {
+        if (yudaoUserId == null) return "{}";
+        RocketChatRecallPlaceholdersDO row = rocketChatRecallPlaceholdersMapper.selectByUserId(yudaoUserId);
+        if (row == null || StrUtil.isBlank(row.getPlaceholders())) return "{}";
+        return row.getPlaceholders();
+    }
+
+    @Override
+    public void setRecallPlaceholdersJson(Long yudaoUserId, Integer userType, String placeholdersJson) {
+        if (yudaoUserId == null) return;
+        String json = StrUtil.isNotBlank(placeholdersJson) ? placeholdersJson : "{}";
+        RocketChatRecallPlaceholdersDO existing = rocketChatRecallPlaceholdersMapper.selectByUserId(yudaoUserId);
+        if (existing != null) {
+            existing.setPlaceholders(json);
+            rocketChatRecallPlaceholdersMapper.updateById(existing);
+        } else {
+            RocketChatRecallPlaceholdersDO insert = RocketChatRecallPlaceholdersDO.builder()
+                    .userId(yudaoUserId)
+                    .placeholders(json)
+                    .build();
+            rocketChatRecallPlaceholdersMapper.insert(insert);
         }
     }
 }

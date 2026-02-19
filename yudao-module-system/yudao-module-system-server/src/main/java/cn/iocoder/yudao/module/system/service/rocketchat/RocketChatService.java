@@ -206,6 +206,36 @@ public interface RocketChatService {
      */
     Object getMessageReadReceipts(Long yudaoUserId, Integer userType, String messageId);
 
+    /**
+     * 获取当前用户「不显示」的会话 roomId 列表（与 App 同步，保证 iOS/Android 一致）
+     */
+    List<String> getHiddenRoomIds(Long yudaoUserId, Integer userType);
+
+    /**
+     * 保存当前用户「不显示」的会话列表（全量覆盖）
+     */
+    void setHiddenRoomIds(Long yudaoUserId, Integer userType, List<String> rids);
+
+    /**
+     * 获取当前用户 IM 草稿（roomId/new:userId -> 文案）
+     */
+    Map<String, String> getDrafts(Long yudaoUserId, Integer userType);
+
+    /**
+     * 保存当前用户 IM 草稿（全量覆盖）
+     */
+    void setDrafts(Long yudaoUserId, Integer userType, Map<String, String> drafts);
+
+    /**
+     * 获取当前用户撤回占位（roomId -> 占位列表 JSON）
+     */
+    String getRecallPlaceholdersJson(Long yudaoUserId, Integer userType);
+
+    /**
+     * 保存当前用户撤回占位（全量覆盖，传入 JSON 字符串）
+     */
+    void setRecallPlaceholdersJson(Long yudaoUserId, Integer userType, String placeholdersJson);
+
     /** 文件代理下载结果 */
     class FileProxyResult {
         private byte[] data;

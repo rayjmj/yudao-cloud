@@ -13,7 +13,10 @@ import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatG
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupAnnouncementSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupUserSettingsRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatGroupUserSettingsSaveReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatHiddenRoomsSaveReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatDraftsSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatProxyReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatRecallPlaceholdersSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatTokenRespVO;
 import cn.iocoder.yudao.module.system.service.rocketchat.RocketChatService;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
@@ -110,6 +113,63 @@ public class RocketChatController {
             @RequestParam(value = "ts", required = false) String ts) {
         Long userId = getLoginUserId();
         rocketChatService.updateLastMessageCache(userId, UserTypeEnum.ADMIN.getValue(), roomId, msg, ts);
+        return success(true);
+    }
+
+    @GetMapping("/hidden-rooms")
+    @Operation(summary = "获取当前用户「不显示」的会话 roomId 列表（与 App 同步，保证 iOS/Android 一致）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<List<String>> getHiddenRoomIds() {
+        Long userId = getLoginUserId();
+        List<String> list = rocketChatService.getHiddenRoomIds(userId, UserTypeEnum.ADMIN.getValue());
+        return success(list != null ? list : List.of());
+    }
+
+    @PutMapping("/hidden-rooms")
+    @Operation(summary = "保存当前用户「不显示」的会话列表（全量覆盖）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Boolean> setHiddenRoomIds(@Valid @RequestBody RocketChatHiddenRoomsSaveReqVO req) {
+        Long userId = getLoginUserId();
+        List<String> rids = req.getRids() != null ? req.getRids() : List.of();
+        rocketChatService.setHiddenRoomIds(userId, UserTypeEnum.ADMIN.getValue(), rids);
+        return success(true);
+    }
+
+    @GetMapping("/drafts")
+    @Operation(summary = "获取当前用户 IM 草稿（roomId/new:userId -> 文案）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Map<String, String>> getDrafts() {
+        Long userId = getLoginUserId();
+        Map<String, String> map = rocketChatService.getDrafts(userId, UserTypeEnum.ADMIN.getValue());
+        return success(map != null ? map : Map.of());
+    }
+
+    @PutMapping("/drafts")
+    @Operation(summary = "保存当前用户 IM 草稿（全量覆盖）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Boolean> setDrafts(@Valid @RequestBody RocketChatDraftsSaveReqVO req) {
+        Long userId = getLoginUserId();
+        Map<String, String> drafts = req.getDrafts() != null ? req.getDrafts() : Map.of();
+        rocketChatService.setDrafts(userId, UserTypeEnum.ADMIN.getValue(), drafts);
+        return success(true);
+    }
+
+    @GetMapping("/recall-placeholders")
+    @Operation(summary = "获取当前用户撤回占位（JSON 字符串，key 为 roomId，value 为占位列表）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<String> getRecallPlaceholders() {
+        Long userId = getLoginUserId();
+        String json = rocketChatService.getRecallPlaceholdersJson(userId, UserTypeEnum.ADMIN.getValue());
+        return success(json != null ? json : "{}");
+    }
+
+    @PutMapping("/recall-placeholders")
+    @Operation(summary = "保存当前用户撤回占位（全量覆盖，body 为 JSON 字符串）")
+    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
+    public CommonResult<Boolean> setRecallPlaceholders(@Valid @RequestBody RocketChatRecallPlaceholdersSaveReqVO req) {
+        Long userId = getLoginUserId();
+        String json = req.getPlaceholders() != null ? req.getPlaceholders() : "{}";
+        rocketChatService.setRecallPlaceholdersJson(userId, UserTypeEnum.ADMIN.getValue(), json);
         return success(true);
     }
 

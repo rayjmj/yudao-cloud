@@ -17,6 +17,8 @@ public class RocketChatProxyReqVO {
     @Schema(description = "请求方法", requiredMode = Schema.RequiredMode.REQUIRED, example = "GET")
     @NotBlank(message = "method 不能为空")
     private String method;
-    @Schema(description = "查询参数（GET）或 Body（POST）")
+    @Schema(description = "查询参数（GET 使用）")
     private Map<String, Object> params;
+    @Schema(description = "请求体（POST 使用，如 chat.sendMessage 的 message 对象）")
+    private Map<String, Object> body;
 }
