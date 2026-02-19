@@ -78,6 +78,9 @@ public class RocketChatServiceImpl implements RocketChatService {
     private volatile String cachedAdminLoginKey;
     /** 用户 Token 缓存（key: baseUrl:yudaoUserId:userType），避免并发时多次 login 触发 429 */
     private final Map<String, CachedUserToken> userTokenCache = new ConcurrentHashMap<>();
+    /** 已读回执缓存（messageId -> 结果），TTL 45 秒，避免反复进入聊天触发 RC 429 */
+    private static final long READ_RECEIPTS_CACHE_SECONDS = 45;
+    private final Map<String, CachedReadReceipts> readReceiptsCache = new ConcurrentHashMap<>();
 
     @Resource
     private RocketChatProperties rocketChatProperties;
@@ -188,10 +191,10 @@ public class RocketChatServiceImpl implements RocketChatService {
         }
     }
 
-    /** 单次补齐上限，优先展示最近活跃的会话，其余依赖缓存或下次刷新 */
-    private static final int LAST_MSG_ENRICH_LIMIT = 12;
+    /** 单次补齐上限（主流 IM 方案）；提高至 80 确保消息列表预览正确显示，减少「暂无消息」 */
+    private static final int LAST_MSG_ENRICH_LIMIT = 80;
 
-    /** RC subscriptions.get 不包含 lastMessage，按 ts 排序后并行补齐（最多 12 个），减少首屏等待 */
+    /** RC subscriptions.get 不包含 lastMessage，按 ts 排序后并行补齐，确保列表预览正确显示 */
     private void enrichSubscriptionsWithLastMessage(List<Map<String, Object>> subscriptions,
             RocketChatTokenRespVO tokenVo, String baseUrl) {
         if (subscriptions == null || tokenVo == null) return;
@@ -1167,6 +1170,16 @@ public class RocketChatServiceImpl implements RocketChatService {
         }
     }
 
+    private static class CachedReadReceipts {
+        final Object data;
+        final long cachedAt;
+
+        CachedReadReceipts(Object data, long cachedAt) {
+            this.data = data;
+            this.cachedAt = cachedAt;
+        }
+    }
+
     private static class RcUserInfo {
         final String id;
         final String username;
@@ -1410,6 +1423,12 @@ public class RocketChatServiceImpl implements RocketChatService {
     @Override
     public Object getMessageReadReceipts(Long yudaoUserId, Integer userType, String messageId) {
         if (StrUtil.isBlank(messageId)) return null;
+        CachedReadReceipts cached = readReceiptsCache.get(messageId);
+        if (cached != null) {
+            long ageMs = System.currentTimeMillis() - cached.cachedAt;
+            if (ageMs < READ_RECEIPTS_CACHE_SECONDS * 1000L) return cached.data;
+            readReceiptsCache.remove(messageId);
+        }
         RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
         if (tokenVo == null) return null;
         String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
@@ -1420,7 +1439,9 @@ public class RocketChatServiceImpl implements RocketChatService {
         headers.set("X-User-Id", tokenVo.getUserId());
         try {
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
-            return resp.getBody();
+            Object data = resp.getBody();
+            if (data != null) readReceiptsCache.put(messageId, new CachedReadReceipts(data, System.currentTimeMillis()));
+            return data;
         } catch (Exception e) {
             log.warn("[RocketChat] chat.getMessageReadReceipts 失败 messageId={}", messageId, e);
             return null;

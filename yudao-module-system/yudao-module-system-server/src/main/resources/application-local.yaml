@@ -186,6 +186,11 @@ yudao:
     env-version: develop # 小程序版本: 正式版为 "release"；体验版为 "trial"；开发版为 "develop"
   wxa-subscribe-message:
     miniprogram-state: developer # 跳转小程序类型：开发版为 "developer"；体验版为 "trial"为；正式版为 "formal"
+  xfyun: # 讯飞语音识别（本地开发，在控制台创建应用后填写）
+    enabled: false
+    app-id: ''
+    api-key: ''
+    api-secret: ''
   rocket-chat: # Rocket.Chat IM 集成（本地开发环境）
     enabled: true
     server-url: 'http://localhost:3000'

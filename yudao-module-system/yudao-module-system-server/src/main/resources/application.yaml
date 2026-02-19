@@ -190,6 +190,11 @@ yudao:
     send-maximum-quantity-per-day: 10
     begin-code: 9999 # 这里配置 9999 的原因是，测试方便。
     end-code: 9999 # 这里配置 9999 的原因是，测试方便。
+  xfyun: # 讯飞语音识别（语音听写流式版，需在控制台开通 https://console.xfyun.cn/services/iat）
+    enabled: false
+    app-id: ''
+    api-key: ''
+    api-secret: ''
   rocket-chat: # Rocket.Chat IM 集成（测试/正式环境可通过 Nacos 覆盖）
     enabled: true
     server-url: 'http://localhost:3000'
