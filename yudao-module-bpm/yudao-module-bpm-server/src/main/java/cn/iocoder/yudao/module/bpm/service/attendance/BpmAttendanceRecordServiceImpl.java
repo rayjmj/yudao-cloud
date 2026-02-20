@@ -38,6 +38,9 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
     @Resource
     private BpmAttendanceScheduleMapper scheduleMapper;
 
+    @Resource
+    private BpmAttendanceDailyService attendanceDailyService;
+
     @Override
     public BpmAttendanceTodayRespVO getTodayAttendance(Long userId) {
         LocalDate today = LocalDate.now();
@@ -167,7 +170,15 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
                 .build();
         recordMapper.insert(record);
 
-        // 4. 构建响应
+        // 4. 同步当日日汇总，使「我的统计」立即展示今日打卡数据（否则需等次日凌晨定时任务）
+        try {
+            attendanceDailyService.calculateDailySummary(today);
+        } catch (Exception e) {
+            // 日汇总失败不影响打卡结果，仅打日志
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("[checkIn] 同步当日日汇总失败", e);
+        }
+
+        // 5. 构建响应
         BpmAttendanceCheckInRespVO respVO = new BpmAttendanceCheckInRespVO();
         respVO.setId(record.getId());
         respVO.setType(reqVO.getType());

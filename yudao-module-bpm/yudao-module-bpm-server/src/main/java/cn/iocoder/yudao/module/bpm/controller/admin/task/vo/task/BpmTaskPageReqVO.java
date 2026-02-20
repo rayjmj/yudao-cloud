@@ -31,4 +31,7 @@ public class BpmTaskPageReqVO extends PageParam {
     @DateTimeFormat(pattern = DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
+    @Schema(description = "流程发起人用户编号（按申请人筛选）", example = "1024")
+    private Long startUserId;
+
 }

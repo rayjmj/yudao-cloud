@@ -179,4 +179,7 @@ public interface ErrorCodeConstants {
     // ========== 会议室预约 1-002-030-000 ==========
     ErrorCode MEETING_BOOKING_NOT_EXISTS = new ErrorCode(1_002_030_000, "会议室预约不存在");
 
+    // ========== Rocket.Chat 1-002-031-000 ==========
+    ErrorCode ROCKET_CHAT_VOICE_DURATION_EXCEED = new ErrorCode(1_002_031_000, "单条语音最长 60 秒，请分段发送");
+
 }

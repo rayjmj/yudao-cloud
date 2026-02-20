@@ -64,8 +64,13 @@ public interface BpmProcessInstanceConvert {
                                                                           Map<String, BpmProcessDefinitionInfoDO> processDefinitionInfoMap) {
         PageResult<BpmProcessInstanceRespVO> vpPageResult = BeanUtils.toBean(pageResult, BpmProcessInstanceRespVO.class);
         for (int i = 0; i < pageResult.getList().size(); i++) {
+            HistoricProcessInstance historic = pageResult.getList().get(i);
             BpmProcessInstanceRespVO respVO = vpPageResult.getList().get(i);
-            respVO.setStatus(FlowableUtils.getProcessInstanceStatus(pageResult.getList().get(i)));
+            respVO.setStatus(FlowableUtils.getProcessInstanceStatus(historic));
+            // 供 App「已提交」列表展示：createTime 与发起时间一致
+            if (historic.getStartTime() != null) {
+                respVO.setCreateTime(DateUtils.of(historic.getStartTime()));
+            }
             MapUtils.findAndThen(processDefinitionMap, respVO.getProcessDefinitionId(),
                     processDefinition -> respVO.setCategory(processDefinition.getCategory())
                             .setProcessDefinition(BeanUtils.toBean(processDefinition, BpmProcessDefinitionRespVO.class)));
@@ -73,7 +78,7 @@ public interface BpmProcessInstanceConvert {
             respVO.setTasks(BeanUtils.toBean(taskMap.get(respVO.getId()), BpmProcessInstanceRespVO.Task.class));
             // user
             if (userMap != null) {
-                AdminUserRespDTO startUser = userMap.get(NumberUtils.parseLong(pageResult.getList().get(i).getStartUserId()));
+                AdminUserRespDTO startUser = userMap.get(NumberUtils.parseLong(historic.getStartUserId()));
                 if (startUser != null) {
                     respVO.setStartUser(BeanUtils.toBean(startUser, UserSimpleBaseVO.class));
                     MapUtils.findAndThen(deptMap, startUser.getDeptId(), dept -> respVO.getStartUser().setDeptName(dept.getName()));
@@ -90,9 +95,9 @@ public interface BpmProcessInstanceConvert {
             }
             // 摘要
             respVO.setSummary(FlowableUtils.getSummary(processDefinitionInfoMap.get(respVO.getProcessDefinitionId()),
-                    pageResult.getList().get(i).getProcessVariables()));
+                    historic.getProcessVariables()));
             // 表单
-            respVO.setFormVariables(pageResult.getList().get(i).getProcessVariables());
+            respVO.setFormVariables(historic.getProcessVariables());
         }
         return vpPageResult;
     }

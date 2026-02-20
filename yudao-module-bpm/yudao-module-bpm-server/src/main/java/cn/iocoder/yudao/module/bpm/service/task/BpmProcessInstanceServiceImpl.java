@@ -331,6 +331,11 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
             processInstanceQuery.processDefinitionCategory(pageReqVO.getCategory());
         }
         if (pageReqVO.getStatus() != null) {
+            // 筛选「审批通过」「审批不通过」「已取消」时仅查已结束的流程，避免带出「审批中」实例
+            if (BpmProcessInstanceStatusEnum.isProcessEndStatus(pageReqVO.getStatus())) {
+                processInstanceQuery.finished();
+            }
+            // 仅用 variableValueEquals 做预筛（Flowable 可能误匹配任务级变量），最终以流程变量为准在内存再滤一次
             processInstanceQuery.variableValueEquals(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,
                     pageReqVO.getStatus());
         }
@@ -362,6 +367,20 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         // 2.2 查询列表
         List<HistoricProcessInstance> processInstanceList = processInstanceQuery.listPage(PageUtils.getStart(pageReqVO),
                 pageReqVO.getPageSize());
+        // 2.3 按状态筛选时：Flowable 的 variableValueEquals 可能匹配到任务级变量，只保留「流程级」变量与请求状态一致的实例
+        if (pageReqVO.getStatus() != null && CollUtil.isNotEmpty(processInstanceList)) {
+            Integer reqStatus = pageReqVO.getStatus();
+            processInstanceList = processInstanceList.stream()
+                    .filter(pi -> {
+                        Object var = pi.getProcessVariables() != null
+                                ? pi.getProcessVariables().get(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS)
+                                : null;
+                        if (var == null) return false;
+                        int actual = var instanceof Number ? ((Number) var).intValue() : Integer.parseInt(String.valueOf(var));
+                        return reqStatus.equals(actual);
+                    })
+                    .toList();
+        }
         return new PageResult<>(processInstanceList, processInstanceCount);
     }
 

@@ -35,6 +35,9 @@ public class BpmProcessInstanceRespVO {
     @Schema(description = "发起时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime startTime;
 
+    @Schema(description = "创建时间（与发起时间一致，供 App/已提交列表展示）", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    private LocalDateTime createTime;
+
     @Schema(description = "结束时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 

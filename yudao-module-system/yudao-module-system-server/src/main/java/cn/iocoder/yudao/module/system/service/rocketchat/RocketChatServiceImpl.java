@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatRecall
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatRecallRecordDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatUserDraftsDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatUserDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.rocketchat.RocketChatVoiceDurationDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupAnnouncementMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatGroupDisplayNameMapper;
@@ -28,6 +29,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatHiddenRooms
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatRecallPlaceholdersMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserDraftsMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatVoiceDurationMapper;
 import cn.iocoder.yudao.module.system.framework.rocketchat.config.RocketChatProperties;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import jakarta.annotation.Resource;
@@ -94,8 +96,8 @@ public class RocketChatServiceImpl implements RocketChatService {
     private final Map<String, CachedReadReceipts> readReceiptsCache = new ConcurrentHashMap<>();
     /** RC 代理并发限流：最多 3 个并发请求，避免预取/多 tab 打爆 RC 429 */
     private final Semaphore proxySemaphore = new Semaphore(3);
-    /** history 接口短缓存（roomId -> 结果+时间），TTL 45 秒，减少预取触发的重复请求 */
-    private static final long HISTORY_CACHE_SECONDS = 45;
+    /** history 接口短缓存（roomId -> 结果+时间），TTL 2 分钟，减轻多用户时 RC 429 */
+    private static final long HISTORY_CACHE_SECONDS = 120;
     private final Map<String, CachedProxyResult> historyProxyCache = new ConcurrentHashMap<>();
 
     @Resource
@@ -116,6 +118,8 @@ public class RocketChatServiceImpl implements RocketChatService {
     private RocketChatUserDraftsMapper rocketChatUserDraftsMapper;
     @Resource
     private RocketChatRecallPlaceholdersMapper rocketChatRecallPlaceholdersMapper;
+    @Resource
+    private RocketChatVoiceDurationMapper rocketChatVoiceDurationMapper;
     @Resource
     private AdminUserService adminUserService;
     @Resource
@@ -551,10 +555,14 @@ public class RocketChatServiceImpl implements RocketChatService {
         }
         try {
             String url = baseUrl + path;
-            Object result = doProxyRequest(url, req, headers, false);
+            boolean isHistory = isHistoryPath(path);
+            Object result = doProxyRequest(url, req, headers, false, isHistory);
             if (result != null && "GET".equalsIgnoreCase(req.getMethod()) && isHistoryPath(path)) {
-                String cacheKey = buildHistoryCacheKey(baseUrl, yudaoUserId, path, req.getParams());
-                historyProxyCache.put(cacheKey, new CachedProxyResult(result, System.currentTimeMillis()));
+                result = enrichHistoryWithVoiceDurations(result);
+                if (result != null) {
+                    String cacheKey = buildHistoryCacheKey(baseUrl, yudaoUserId, path, req.getParams());
+                    historyProxyCache.put(cacheKey, new CachedProxyResult(result, System.currentTimeMillis()));
+                }
             }
             return result;
         } catch (Exception e) {
@@ -576,7 +584,59 @@ public class RocketChatServiceImpl implements RocketChatService {
         return baseUrl + ":" + userId + ":" + path + ":" + rid + ":" + count + ":" + latest;
     }
 
-    private Object doProxyRequest(String baseUrl, RocketChatProxyReqVO req, HttpHeaders headers, boolean isRetry) {
+    /** 为 history 结果中的语音消息回填 attachment.description（时长），换设备/重装后一致显示 */
+    @SuppressWarnings("unchecked")
+    private Object enrichHistoryWithVoiceDurations(Object result) {
+        if (!(result instanceof Map)) return result;
+        Map<String, Object> resultMap = (Map<String, Object>) result;
+        Object msgsObj = resultMap.get("messages");
+        if (!(msgsObj instanceof List<?>)) return result;
+        List<Map<String, Object>> messages = (List<Map<String, Object>>) msgsObj;
+        List<String> messageIdsWithAudio = new ArrayList<>();
+        for (Map<String, Object> msg : messages) {
+            Object id = msg.get("_id");
+            if (id == null) continue;
+            Object atts = msg.get("attachments");
+            if (!(atts instanceof List<?>)) continue;
+            for (Object a : (List<?>) atts) {
+                if (a instanceof Map && ((Map<?, ?>) a).containsKey("audio_url")) {
+                    messageIdsWithAudio.add(id.toString());
+                    break;
+                }
+            }
+        }
+        if (messageIdsWithAudio.isEmpty()) return result;
+        List<RocketChatVoiceDurationDO> durations = rocketChatVoiceDurationMapper.selectListByMessageIds(messageIdsWithAudio);
+        Map<String, Integer> msgIdToSec = durations.stream()
+                .collect(Collectors.toMap(RocketChatVoiceDurationDO::getMessageId, RocketChatVoiceDurationDO::getDurationSeconds, (a, b) -> a));
+
+        List<Map<String, Object>> newMessages = new ArrayList<>(messages.size());
+        for (Map<String, Object> msg : messages) {
+            String msgId = msg.get("_id") != null ? msg.get("_id").toString() : null;
+            Integer sec = msgId != null ? msgIdToSec.get(msgId) : null;
+            Map<String, Object> newMsg = new HashMap<>(msg);
+            Object atts = msg.get("attachments");
+            if (sec != null && atts instanceof List<?> attList && !attList.isEmpty()) {
+                List<Map<String, Object>> newAtts = new ArrayList<>();
+                boolean firstAudioDone = false;
+                for (Object a : attList) {
+                    Map<String, Object> att = a instanceof Map ? new HashMap<>((Map<String, Object>) a) : null;
+                    if (att != null && att.containsKey("audio_url") && !firstAudioDone) {
+                        att.put("description", sec + "\"");
+                        firstAudioDone = true;
+                    }
+                    if (att != null) newAtts.add(att);
+                }
+                newMsg.put("attachments", newAtts);
+            }
+            newMessages.add(newMsg);
+        }
+        Map<String, Object> enriched = new HashMap<>(resultMap);
+        enriched.put("messages", newMessages);
+        return enriched;
+    }
+
+    private Object doProxyRequest(String baseUrl, RocketChatProxyReqVO req, HttpHeaders headers, boolean isRetry, boolean skipRetryOn429) {
         String url = baseUrl;
         if ("GET".equalsIgnoreCase(req.getMethod()) && req.getParams() != null && !req.getParams().isEmpty()) {
             UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(baseUrl);
@@ -596,17 +656,17 @@ public class RocketChatServiceImpl implements RocketChatService {
                 return resp.getBody();
             }
         } catch (HttpClientErrorException.TooManyRequests e) {
-            if (!isRetry) {
+            if (!isRetry && !skipRetryOn429) {
                 log.warn("[RocketChat] proxy 429 限流，3 秒后重试 path={}", req.getPath());
                 try {
                     Thread.sleep(3000);
-                    return doProxyRequest(baseUrl, req, headers, true);
+                    return doProxyRequest(baseUrl, req, headers, true, skipRetryOn429);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     return null;
                 }
             }
-            log.warn("[RocketChat] proxy 429 限流（已重试）path={}", req.getPath());
+            log.warn("[RocketChat] proxy 429 限流 path={}（history 不重试，由客户端用缓存）", req.getPath());
             return null;
         }
     }
@@ -681,7 +741,28 @@ public class RocketChatServiceImpl implements RocketChatService {
             HttpEntity<Map<String, Object>> confirmEntity = new HttpEntity<>(confirmBody, confirmHeaders);
             ResponseEntity<Map> confirmResp = restTemplate.postForEntity(confirmUrl, confirmEntity, Map.class);
             log.info("[RocketChat] rooms.mediaConfirm 成功 roomId={}, fileId={}", roomId, fileId);
-            return confirmResp.getBody();
+            Map<String, Object> resultBody = confirmResp.getBody();
+            // 语音时长落库，换设备/重装后拉历史可回填 attachment.description
+            if (StrUtil.isNotBlank(description) && contentType != null && contentType.toLowerCase().contains("audio")
+                    && resultBody != null) {
+                try {
+                    Object msgObj = resultBody.get("message");
+                    if (msgObj == null) msgObj = resultBody;
+                    String messageId = msgObj instanceof Map ? (String) ((Map<?, ?>) msgObj).get("_id") : null;
+                    String numStr = description.replaceAll("[\"''秒s]", "").trim();
+                    int sec = numStr.isEmpty() ? 0 : Math.min(60, Math.max(0, Integer.parseInt(numStr)));
+                    if (StrUtil.isNotBlank(messageId) && sec > 0) {
+                        RocketChatVoiceDurationDO row = RocketChatVoiceDurationDO.builder()
+                                .messageId(messageId)
+                                .durationSeconds(sec)
+                                .build();
+                        rocketChatVoiceDurationMapper.insert(row);
+                    }
+                } catch (Exception ex) {
+                    log.warn("[RocketChat] 语音时长落库失败 messageId={}, desc={}", resultBody.get("message"), description, ex);
+                }
+            }
+            return resultBody;
         } catch (Exception e) {
             log.warn("[RocketChat] rooms.mediaConfirm 失败 roomId={}, fileId={}, error={}", roomId, fileId, e.getMessage());
             // 即使确认失败，文件已上传成功，返回上传结果

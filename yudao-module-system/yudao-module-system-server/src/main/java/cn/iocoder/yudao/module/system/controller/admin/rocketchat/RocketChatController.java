@@ -19,7 +19,10 @@ import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatP
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatRecallPlaceholdersSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.rocketchat.vo.RocketChatTokenRespVO;
 import cn.iocoder.yudao.module.system.service.rocketchat.RocketChatService;
+import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
+import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
+import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -380,6 +383,19 @@ public class RocketChatController {
         Long userId = getLoginUserId();
         log.info("[RocketChat] upload 收到请求: userId={}, roomId={}, fileName={}, size={}, contentType={}",
                 userId, roomId, file.getOriginalFilename(), file.getSize(), file.getContentType());
+        // 语音消息：description 为时长（如 14"），单条最长 60 秒
+        if (file.getContentType() != null && file.getContentType().toLowerCase().contains("audio")
+                && StrUtil.isNotBlank(description)) {
+            String numStr = description.replaceAll("[\"''秒s]", "").trim();
+            if (!numStr.isEmpty()) {
+                try {
+                    int sec = Integer.parseInt(numStr);
+                    if (sec > 60) {
+                        throw ServiceExceptionUtil.exception(ErrorCodeConstants.ROCKET_CHAT_VOICE_DURATION_EXCEED);
+                    }
+                } catch (NumberFormatException ignored) { }
+            }
+        }
         Object result = rocketChatService.uploadFile(
                 userId, UserTypeEnum.ADMIN.getValue(), roomId,
                 file.getOriginalFilename(), file.getContentType(), file.getBytes(), description);
