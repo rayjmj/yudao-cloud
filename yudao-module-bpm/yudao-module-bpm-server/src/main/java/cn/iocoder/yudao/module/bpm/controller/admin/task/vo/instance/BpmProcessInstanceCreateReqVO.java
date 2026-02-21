@@ -15,6 +15,9 @@ public class BpmProcessInstanceCreateReqVO {
     @NotEmpty(message = "流程定义编号不能为空")
     private String processDefinitionId;
 
+    @Schema(description = "流程实例名称（标题），如不传则按流程「标题规则」或默认生成「发起人昵称的流程定义名称」", example = "张三的请假申请")
+    private String name;
+
     @Schema(description = "变量实例（动态表单）")
     private Map<String, Object> variables;
 

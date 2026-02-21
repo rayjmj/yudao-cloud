@@ -311,6 +311,10 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
     @SuppressWarnings("unchecked")
     public PageResult<HistoricProcessInstance> getProcessInstancePage(Long userId,
                                                                       BpmProcessInstancePageReqVO pageReqVO) {
+        log.debug("[getProcessInstancePage] userId={}, pageNo={}, pageSize={}, name={}, status={}, category={}, processDefinitionKey={}, createTime={}",
+                userId, pageReqVO.getPageNo(), pageReqVO.getPageSize(), pageReqVO.getName(),
+                pageReqVO.getStatus(), pageReqVO.getCategory(), pageReqVO.getProcessDefinitionKey(),
+                pageReqVO.getCreateTime() != null ? Arrays.toString(pageReqVO.getCreateTime()) : null);
         // 1. 构建查询条件
         HistoricProcessInstanceQuery processInstanceQuery = historyService.createHistoricProcessInstanceQuery()
                 .includeProcessVariables()
@@ -367,6 +371,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         // 2.2 查询列表
         List<HistoricProcessInstance> processInstanceList = processInstanceQuery.listPage(PageUtils.getStart(pageReqVO),
                 pageReqVO.getPageSize());
+        int listSizeBeforeFilter = processInstanceList.size();
         // 2.3 按状态筛选时：Flowable 的 variableValueEquals 可能匹配到任务级变量，只保留「流程级」变量与请求状态一致的实例
         if (pageReqVO.getStatus() != null && CollUtil.isNotEmpty(processInstanceList)) {
             Integer reqStatus = pageReqVO.getStatus();
@@ -375,11 +380,15 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                         Object var = pi.getProcessVariables() != null
                                 ? pi.getProcessVariables().get(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS)
                                 : null;
-                        if (var == null) return false;
+                        if (var == null) {
+                            // 审批中(1)：运行中流程的 HistoricProcessInstance 可能尚未带 processVariables，视为审批中保留
+                            return BpmProcessInstanceStatusEnum.RUNNING.getStatus().equals(reqStatus);
+                        }
                         int actual = var instanceof Number ? ((Number) var).intValue() : Integer.parseInt(String.valueOf(var));
                         return reqStatus.equals(actual);
                     })
                     .toList();
+            log.debug("[getProcessInstancePage] status={}, Flowable返回{}条, 流程级变量过滤后{}条", reqStatus, listSizeBeforeFilter, processInstanceList.size());
         }
         return new PageResult<>(processInstanceList, processInstanceCount);
     }
@@ -779,9 +788,9 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         // 获得流程定义
         ProcessDefinition definition = processDefinitionService
                 .getProcessDefinition(createReqVO.getProcessDefinitionId());
-        // 发起流程
+        // 发起流程（支持前端传入流程实例名称，如「某某人的什么申请」）
         return createProcessInstance0(userId, definition, createReqVO.getVariables(), null,
-                createReqVO.getStartUserSelectAssignees());
+                createReqVO.getStartUserSelectAssignees(), createReqVO.getName());
     }
 
     @Override
@@ -793,13 +802,14 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
             // 发起流程
             return createProcessInstance0(userId, definition, createReqDTO.getVariables(),
                     createReqDTO.getBusinessKey(),
-                    createReqDTO.getStartUserSelectAssignees());
+                    createReqDTO.getStartUserSelectAssignees(), null);
         });
     }
 
     private String createProcessInstance0(Long userId, ProcessDefinition definition,
                                           Map<String, Object> variables, String businessKey,
-                                          Map<String, List<Long>> startUserSelectAssignees) {
+                                          Map<String, List<Long>> startUserSelectAssignees,
+                                          String processInstanceName) {
         // 1.1 校验流程定义
         if (definition == null) {
             throw exception(PROCESS_DEFINITION_NOT_EXISTS);
@@ -844,8 +854,11 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         if (processIdRule != null && Boolean.TRUE.equals(processIdRule.getEnable())) {
             processInstanceBuilder.predefineProcessInstanceId(processIdRedisDAO.generate(processIdRule));
         }
-        // 3.2 流程名称
-        processInstanceBuilder.name(generateProcessInstanceName(userId, definition, processDefinitionInfo, variables));
+        // 3.2 流程名称：优先使用前端传入的 name（如「某某人的什么申请」），否则按标题规则或默认生成
+        String name = StrUtil.isNotBlank(processInstanceName)
+                ? processInstanceName
+                : generateProcessInstanceName(userId, definition, processDefinitionInfo, variables);
+        processInstanceBuilder.name(name);
         // 3.3 发起流程实例
         ProcessInstance instance = processInstanceBuilder.start();
         // 3.4 发起成功：站内信通知申请人
@@ -896,6 +909,11 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         }
         BpmModelMetaInfoVO.TitleSetting titleSetting = definitionInfo.getTitleSetting();
         if (titleSetting == null || !BooleanUtil.isTrue(titleSetting.getEnable())) {
+            AdminUserRespDTO user = adminUserApi.getUser(userId).getCheckedData();
+            String nickname = user != null ? user.getNickname() : null;
+            if (StrUtil.isNotBlank(nickname)) {
+                return nickname + "的" + definition.getName().trim();
+            }
             return definition.getName();
         }
         AdminUserRespDTO user = adminUserApi.getUser(userId).getCheckedData();
