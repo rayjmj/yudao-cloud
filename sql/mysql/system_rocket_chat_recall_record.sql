@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS `system_rocket_chat_recall_record` (
   `original_msg` text COMMENT '原消息文本（用于 3 分钟内重新编辑）',
   `msg_ts` varchar(64) NOT NULL COMMENT '原消息时间戳',
   `recalled_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '撤回时间',
-  `user_id` bigint NOT NULL COMMENT '撤回者芋道用户 ID',
+  `user_id` bigint NOT NULL COMMENT '撤回者用户 ID',
   `creator` varchar(64) DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) DEFAULT '' COMMENT '更新者',

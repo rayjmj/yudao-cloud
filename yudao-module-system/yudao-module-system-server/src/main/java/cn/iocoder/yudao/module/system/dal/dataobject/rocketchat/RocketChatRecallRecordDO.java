@@ -34,6 +34,6 @@ public class RocketChatRecallRecordDO extends TenantBaseDO {
     private String msgTs;
     /** 撤回时间 */
     private LocalDateTime recalledAt;
-    /** 撤回者芋道用户 ID */
+    /** 撤回者用户 ID */
     private Long userId;
 }

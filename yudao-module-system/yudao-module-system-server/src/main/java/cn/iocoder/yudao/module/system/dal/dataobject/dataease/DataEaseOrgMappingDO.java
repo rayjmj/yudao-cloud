@@ -1,0 +1,28 @@
+package cn.iocoder.yudao.module.system.dal.dataobject.dataease;
+
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+@TableName(value = "system_dataease_org_mapping")
+@KeySequence("system_dataease_org_mapping_seq")
+@Data
+@EqualsAndHashCode(callSuper = true)
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DataEaseOrgMappingDO extends TenantBaseDO {
+
+    @TableId
+    private Long id;
+
+    private Long yudaoDeptId;
+
+    private String dataeaseOrgId;
+}

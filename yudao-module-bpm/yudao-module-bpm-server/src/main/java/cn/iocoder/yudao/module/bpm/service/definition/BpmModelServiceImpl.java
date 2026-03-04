@@ -37,6 +37,7 @@ import org.flowable.engine.repository.ModelQuery;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -58,6 +59,9 @@ import static cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmnModel
 @Validated
 @Slf4j
 public class BpmModelServiceImpl implements BpmModelService {
+
+    @Value("${yudao.tenant.enable:true}")
+    private Boolean tenantEnable;
 
     @Resource
     private RepositoryService repositoryService;
@@ -84,11 +88,7 @@ public class BpmModelServiceImpl implements BpmModelService {
         if (StrUtil.isNotEmpty(name)) {
             modelQuery.modelNameLike("%" + name + "%");
         }
-        // 单租户模式（yudao.tenant.enable=false）时 TenantContextHolder 未设置，不按租户过滤，返回全部模型
-        Long tenantId = TenantContextHolder.getTenantId();
-        if (tenantId != null) {
-            modelQuery.modelTenantId(String.valueOf(tenantId));
-        }
+        Long tenantId = applyTenantFilter(modelQuery);
         List<Model> list = modelQuery.list();
         if (CollUtil.isEmpty(list)) {
             log.debug("[getModelList] 当前租户({})下无流程模型，请确认：1) 是否已建模型 2) 单租户时无需传 tenant-id", tenantId);
@@ -98,10 +98,10 @@ public class BpmModelServiceImpl implements BpmModelService {
 
     @Override
     public Long getModelCountByCategory(String category) {
-        return repositoryService.createModelQuery()
-                .modelCategory(category)
-                .modelTenantId(FlowableUtils.getTenantId())
-                .count();
+        ModelQuery modelQuery = repositoryService.createModelQuery()
+                .modelCategory(category);
+        applyTenantFilter(modelQuery);
+        return modelQuery.count();
     }
 
     @Override
@@ -170,8 +170,9 @@ public class BpmModelServiceImpl implements BpmModelService {
     @Transactional(rollbackFor = Exception.class)
     public void updateModelSortBatch(Long userId, List<String> ids) {
         // 1.1 校验流程模型存在
-        List<Model> models = repositoryService.createModelQuery()
-                .modelTenantId(FlowableUtils.getTenantId()).list();
+        ModelQuery modelQuery = repositoryService.createModelQuery();
+        applyTenantFilter(modelQuery);
+        List<Model> models = modelQuery.list();
         models.removeIf(model -> !ids.contains(model.getId()));
         if (ids.size() != models.size()) {
             throw exception(MODEL_NOT_EXISTS);
@@ -430,9 +431,21 @@ public class BpmModelServiceImpl implements BpmModelService {
     }
 
     private Model getModelByKey(String key) {
-        return repositoryService.createModelQuery()
-                .modelTenantId(FlowableUtils.getTenantId())
-                .modelKey(key).singleResult();
+        ModelQuery modelQuery = repositoryService.createModelQuery()
+                .modelKey(key);
+        applyTenantFilter(modelQuery);
+        return modelQuery.singleResult();
+    }
+
+    /**
+     * 仅在多租户开启时追加租户过滤；单租户关闭场景下不过滤，避免历史模型不可见。
+     */
+    private Long applyTenantFilter(ModelQuery modelQuery) {
+        Long tenantId = TenantContextHolder.getTenantId();
+        if (Boolean.TRUE.equals(tenantEnable) && tenantId != null) {
+            modelQuery.modelTenantId(String.valueOf(tenantId));
+        }
+        return tenantId;
     }
 
     @Override

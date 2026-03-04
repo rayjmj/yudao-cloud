@@ -15,7 +15,7 @@ public class RocketChatGroupInviteReqVO {
     @NotNull(message = "群房间 ID 不能为空")
     private String roomId;
 
-    @Schema(description = "被邀请的芋道用户 ID 列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "被邀请的用户 ID 列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "请选择要邀请的成员")
     private List<Long> memberUserIds;
 }

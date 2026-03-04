@@ -32,6 +32,8 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/**").permitAll();
                 // 系统协议公开接口（登录页协议链接等，无需登录）
                 registry.requestMatchers(buildAdminApi("/system/agreement/get-by-type")).permitAll();
+                // OIDC Discovery（供 DataEase 等 RP 发现 Yudao IdP 端点，无需登录）
+                registry.requestMatchers(buildAdminApi("/system/oauth2/.well-known/openid-configuration")).permitAll();
                 // RPC 服务的安全配置
                 registry.requestMatchers(ApiConstants.PREFIX + "/**").permitAll();
             }

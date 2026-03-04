@@ -1,9 +1,9 @@
--- Rocket.Chat 与芋道用户映射表（用于 IM 账号打通：yudao 用户 ↔ RC 用户）
+-- Rocket.Chat 与用户映射表（用于 IM 账号打通：yudao 用户 ↔ RC 用户）
 -- 执行前请确保已存在 system 库
 
 CREATE TABLE IF NOT EXISTS `system_rocket_chat_user` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `user_id` bigint NOT NULL COMMENT '芋道用户编号（system_users.id）',
+  `user_id` bigint NOT NULL COMMENT '用户编号（system_users.id）',
   `user_type` tinyint NOT NULL DEFAULT 1 COMMENT '用户类型（1 Admin 2 Member）',
   `rc_user_id` varchar(64) NOT NULL COMMENT 'Rocket.Chat 用户 ID',
   `rc_username` varchar(128) NOT NULL COMMENT 'Rocket.Chat 用户名（与 RC 侧一致，如 yu_123）',

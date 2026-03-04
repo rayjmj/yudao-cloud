@@ -260,6 +260,11 @@ public class MenuServiceImpl implements MenuService {
     }
 
     /**
+     * 可复用的组件名（多个菜单可共用同一组件，如 DataEase 嵌入大屏均使用 EmbedViewer）
+     */
+    private static final Set<String> SHARED_COMPONENT_NAMES = Set.of("DataEaseEmbed");
+
+    /**
      * 校验菜单组件名是否合法
      *
      * @param componentName 组件名
@@ -270,15 +275,21 @@ public class MenuServiceImpl implements MenuService {
         if (StrUtil.isBlank(componentName)) {
             return;
         }
-        MenuDO menu = menuMapper.selectByComponentName(componentName);
-        if (menu == null) {
+        // 允许复用的组件名（如 DataEaseEmbed）不校验唯一性
+        if (SHARED_COMPONENT_NAMES.contains(componentName)) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的菜单
+        List<MenuDO> menus = menuMapper.selectListByComponentName(componentName);
+        if (CollUtil.isEmpty(menus)) {
+            return;
+        }
+        // 如果 id 为空，说明是新增，不允许组件名重复
         if (id == null) {
-            return;
+            throw exception(MENU_COMPONENT_NAME_DUPLICATE);
         }
-        if (!menu.getId().equals(id)) {
+        // 更新时，若存在其他菜单使用该组件名则报错
+        boolean hasOther = menus.stream().anyMatch(m -> !m.getId().equals(id));
+        if (hasOther) {
             throw exception(MENU_COMPONENT_NAME_DUPLICATE);
         }
     }

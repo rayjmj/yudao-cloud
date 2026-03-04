@@ -22,7 +22,7 @@ public class RocketChatUserDO extends TenantBaseDO {
 
     @TableId
     private Long id;
-    /** 芋道用户编号 */
+    /** 用户编号 */
     private Long userId;
     /** 用户类型（1 Admin 2 Member） */
     private Integer userType;

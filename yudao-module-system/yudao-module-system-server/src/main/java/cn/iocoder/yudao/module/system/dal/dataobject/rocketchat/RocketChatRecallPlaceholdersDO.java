@@ -22,7 +22,7 @@ public class RocketChatRecallPlaceholdersDO extends TenantBaseDO {
 
     @TableId
     private Long id;
-    /** 芋道用户编号 */
+    /** 用户编号 */
     private Long userId;
     /** 撤回占位 JSON：key 为 roomId，value 为 RecallPlaceholder[] */
     private String placeholders;

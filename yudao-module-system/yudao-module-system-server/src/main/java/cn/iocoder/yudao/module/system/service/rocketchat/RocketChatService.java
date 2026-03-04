@@ -23,7 +23,7 @@ public interface RocketChatService {
     /**
      * 获取当前登录用户对应的 RC 登录 Token（若未绑定则自动创建 RC 用户并绑定）
      *
-     * @param yudaoUserId 芋道用户 ID
+     * @param yudaoUserId 用户 ID
      * @param userType    用户类型
      * @return authToken、userId、serverUrl，未启用或失败时返回 null
      */
@@ -43,7 +43,7 @@ public interface RocketChatService {
     /**
      * IM 聚合初始化：一次返回 token、subscriptions、roomSettings、groupDisplayNames，减少 App 端多次请求
      *
-     * @param yudaoUserId 芋道用户 ID
+     * @param yudaoUserId 用户 ID
      * @param userType    用户类型
      * @return 聚合数据，未启用时返回 null
      */
@@ -52,7 +52,7 @@ public interface RocketChatService {
     /**
      * 代理请求 Rocket.Chat API（Web 端免 CORS）
      *
-     * @param yudaoUserId 芋道用户 ID
+     * @param yudaoUserId 用户 ID
      * @param userType    用户类型
      * @param req         请求 path、method、params
      * @return RC 接口原始响应 body，失败返回 null
@@ -74,7 +74,7 @@ public interface RocketChatService {
      *
      * @param currentUserId  当前登录用户 ID（创建者）
      * @param groupName      群名称，可为空则默认「群聊」
-     * @param memberUserIds  成员芋道用户 ID 列表（不包含创建者）
+     * @param memberUserIds  成员用户 ID 列表（不包含创建者）
      * @param userType       用户类型
      * @return 群房间 roomId、name，失败返回 null
      */
@@ -114,7 +114,7 @@ public interface RocketChatService {
      * 邀请用户加入群聊（groups.invite，自动为被邀请人创建 RC 账号）
      *
      * @param roomId         群房间 ID
-     * @param memberUserIds  被邀请的芋道用户 ID 列表
+     * @param memberUserIds  被邀请的用户 ID 列表
      * @return 是否全部邀请成功
      */
     boolean inviteToGroup(Long yudaoUserId, Integer userType, String roomId, List<Long> memberUserIds);

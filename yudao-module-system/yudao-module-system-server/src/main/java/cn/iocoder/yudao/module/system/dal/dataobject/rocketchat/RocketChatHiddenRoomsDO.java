@@ -22,7 +22,7 @@ public class RocketChatHiddenRoomsDO extends TenantBaseDO {
 
     @TableId
     private Long id;
-    /** 芋道用户编号 */
+    /** 用户编号 */
     private Long userId;
     /** 不显示的 RC 房间 ID 列表，JSON 数组字符串，如 ["rid1","rid2"] */
     private String rids;

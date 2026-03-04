@@ -22,7 +22,7 @@ public class RocketChatGroupUserSettingsDO extends TenantBaseDO {
 
     @TableId
     private Long id;
-    /** 芋道用户编号 */
+    /** 用户编号 */
     private Long userId;
     /** RC 群房间 ID */
     private String roomId;

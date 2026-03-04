@@ -34,7 +34,6 @@ import cn.iocoder.yudao.module.system.framework.rocketchat.config.RocketChatProp
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -122,8 +121,7 @@ public class RocketChatServiceImpl implements RocketChatService {
     private RocketChatVoiceDurationMapper rocketChatVoiceDurationMapper;
     @Resource
     private AdminUserService adminUserService;
-    @Resource
-    @Qualifier("rocketChatRestTemplate")
+    @Resource(name = "rocketChatRestTemplate")
     private RestTemplate restTemplate;
 
     @Override
@@ -1027,7 +1025,7 @@ public class RocketChatServiceImpl implements RocketChatService {
     }
 
     /**
-     * 确保指定芋道用户在 RC 中存在，返回 RC 用户名；不存在则自动创建。
+     * 确保指定用户在 RC 中存在，返回 RC 用户名；不存在则自动创建。
      */
     private String ensureRcUser(Long yudaoUserId, Integer userType, String baseUrl, RocketChatUserDO existingMapping) {
         String rcUsername = RC_USERNAME_PREFIX + yudaoUserId;

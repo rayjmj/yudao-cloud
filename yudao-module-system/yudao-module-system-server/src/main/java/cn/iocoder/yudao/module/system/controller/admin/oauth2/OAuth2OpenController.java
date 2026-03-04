@@ -11,6 +11,10 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.open.OAuth2OpenAccessTokenRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.open.OAuth2OpenAuthorizeInfoRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.open.OAuth2OpenCheckTokenRespVO;
+import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.open.OidcDiscoveryRespVO;
+import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.open.OidcUserinfoRespVO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import cn.iocoder.yudao.module.system.convert.oauth2.OAuth2OpenConvert;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2ApproveDO;
@@ -29,9 +33,12 @@ import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +75,8 @@ public class OAuth2OpenController {
     private OAuth2ApproveService oauth2ApproveService;
     @Resource
     private OAuth2TokenService oauth2TokenService;
+    @Resource
+    private AdminUserService userService;
 
     /**
      * 对应 Spring Security OAuth 的 TokenEndpoint 类的 postAccessToken 方法
@@ -176,20 +185,116 @@ public class OAuth2OpenController {
     }
 
     /**
+     * OIDC Discovery 文档
+     */
+    @GetMapping(value = "/.well-known/openid-configuration", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PermitAll
+    @Operation(summary = "OIDC Discovery")
+    public OidcDiscoveryRespVO discovery(HttpServletRequest request) {
+        String issuer = buildOidcIssuer(request);
+        OidcDiscoveryRespVO vo = new OidcDiscoveryRespVO();
+        vo.setIssuer(issuer);
+        vo.setAuthorizationEndpoint(issuer + "/authorize");
+        vo.setTokenEndpoint(issuer + "/token");
+        vo.setUserinfoEndpoint(issuer + "/userinfo");
+        vo.setScopesSupported(List.of("openid", "profile", "user_info"));
+        vo.setResponseTypesSupported(List.of("code"));
+        vo.setGrantTypesSupported(List.of("authorization_code", "refresh_token"));
+        vo.setSubjectTypesSupported(List.of("public"));
+        vo.setIdTokenSigningAlgValuesSupported(List.of("RS256"));
+        return vo;
+    }
+
+    /**
+     * OIDC Userinfo 端点
+     */
+    @GetMapping(value = "/userinfo", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "OIDC Userinfo")
+    public OidcUserinfoRespVO userinfo() {
+        Long userId = getLoginUserId();
+        AdminUserDO user = userService.getUser(userId);
+        OidcUserinfoRespVO vo = new OidcUserinfoRespVO();
+        vo.setSub(String.valueOf(user.getId()));
+        vo.setPreferredUsername(user.getUsername());
+        vo.setName(user.getNickname());
+        vo.setEmail(user.getEmail());
+        return vo;
+    }
+
+    /**
      * 对应 Spring Security OAuth 的 AuthorizationEndpoint 类的 authorize 方法
+     * <p>
+     * 支持两种调用方式：
+     * 1. 标准 OIDC（response_type, client_id, redirect_uri, scope, state）→ 302 重定向
+     * 2. 遗留 sso.vue（clientId）→ 返回 JSON
      */
     @GetMapping("/authorize")
-    @Operation(summary = "获得授权信息", description = "适合 code 授权码模式，或者 implicit 简化模式；在 sso.vue 单点登录界面被【获取】调用")
-    @Parameter(name = "clientId", required = true, description = "客户端编号", example = "tudou")
-    public CommonResult<OAuth2OpenAuthorizeInfoRespVO> authorize(@RequestParam("clientId") String clientId) {
-        // 0. 校验用户已经登录。通过 Spring Security 实现
-
-        // 1. 获得 Client 客户端的信息
+    @Operation(summary = "获得授权信息或执行 OIDC 授权重定向")
+    public Object authorize(HttpServletRequest request, HttpServletResponse response,
+                            @RequestParam(value = "clientId", required = false) String clientId,
+                            @RequestParam(value = "response_type", required = false) String responseType,
+                            @RequestParam(value = "client_id", required = false) String clientIdOidc,
+                            @RequestParam(value = "redirect_uri", required = false) String redirectUri,
+                            @RequestParam(value = "scope", required = false) String scopeStr,
+                            @RequestParam(value = "state", required = false) String state) throws IOException {
+        // 标准 OIDC 流程：DataEase 等 RP 重定向用户到此，直接 302 回 redirect_uri?code=xxx
+        if (StrUtil.isNotBlank(responseType) && StrUtil.isNotBlank(clientIdOidc) && StrUtil.isNotBlank(redirectUri)) {
+            return doOidcAuthorizeRedirect(responseType, clientIdOidc, redirectUri, scopeStr, state, response);
+        }
+        // 遗留 sso.vue 流程：仅 clientId，返回 JSON
+        if (StrUtil.isBlank(clientId)) {
+            throw exception0(BAD_REQUEST.getCode(), "clientId 或 client_id 不能为空");
+        }
         OAuth2ClientDO client = oauth2ClientService.validOAuthClientFromCache(clientId);
-        // 2. 获得用户已经授权的信息
         List<OAuth2ApproveDO> approves = oauth2ApproveService.getApproveList(getLoginUserId(), getUserType(), clientId);
-        // 拼接返回
         return success(OAuth2OpenConvert.INSTANCE.convert(client, approves));
+    }
+
+    private Object doOidcAuthorizeRedirect(String responseType, String clientId, String redirectUri,
+                                           String scopeStr, String state, HttpServletResponse response) throws IOException {
+        List<String> scopeList = OAuth2Utils.buildScopes(scopeStr);
+        if (scopeList.isEmpty()) {
+            scopeList = List.of("openid");
+        }
+        if (!scopeList.contains("openid")) {
+            scopeList = new java.util.ArrayList<>(scopeList);
+            scopeList.add(0, "openid");
+        }
+        Map<String, Boolean> scopes = new java.util.LinkedHashMap<>();
+        for (String s : scopeList) {
+            scopes.put(s, true);
+        }
+        OAuth2GrantTypeEnum grantTypeEnum = getGrantTypeEnum(responseType);
+        OAuth2ClientDO client = oauth2ClientService.validOAuthClientFromCache(clientId, null,
+                grantTypeEnum.getGrantType(), scopes.keySet(), redirectUri);
+        if (!oauth2ApproveService.checkForPreApproval(getLoginUserId(), getUserType(), clientId, scopes.keySet())) {
+            throw exception0(BAD_REQUEST.getCode(), "授权范围未通过自动授权");
+        }
+        List<String> approveScopes = new java.util.ArrayList<>(scopes.keySet());
+        String redirectUrl = getAuthorizationCodeRedirect(getLoginUserId(), client, approveScopes, redirectUri, state);
+        response.sendRedirect(redirectUrl);
+        return null;
+    }
+
+    private String buildOidcIssuer(HttpServletRequest request) {
+        StringBuilder url = new StringBuilder();
+        url.append(request.getScheme()).append("://").append(request.getServerName());
+        if (request.getServerPort() != 80 && request.getServerPort() != 443) {
+            url.append(":").append(request.getServerPort());
+        }
+        String requestUri = request.getRequestURI();
+        if (StrUtil.isNotBlank(requestUri)) {
+            int wellKnown = requestUri.indexOf("/.well-known");
+            if (wellKnown > 0) {
+                requestUri = requestUri.substring(0, wellKnown);
+            }
+        }
+        if (StrUtil.isNotBlank(requestUri)) {
+            url.append(requestUri);
+        } else {
+            url.append(request.getContextPath()).append("/admin-api/system/oauth2");
+        }
+        return url.toString();
     }
 
     /**

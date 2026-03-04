@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS `system_rocket_chat_group_user_settings` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `user_id` bigint NOT NULL COMMENT '芋道用户编号',
+  `user_id` bigint NOT NULL COMMENT '用户编号',
   `room_id` varchar(64) NOT NULL COMMENT 'RC 房间 ID（rid，私聊/群聊通用）',
   `mute` tinyint NOT NULL DEFAULT 0 COMMENT '消息免打扰（0 否 1 是）',
   `pin` tinyint NOT NULL DEFAULT 0 COMMENT '置顶聊天（0 否 1 是）',

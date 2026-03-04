@@ -197,6 +197,53 @@ yudao:
     admin-username: 'raycheung'
     admin-password: '@Jimeijing0219'
     user-password-secret: 'yudao-rc-secret'
+  dataease: # DataEase 集成（本地联调）
+    enabled: true
+    base-url: 'http://localhost:9080'          # Web 端口
+    api-base-url: 'http://localhost:9080'       # 后端在 Docker 内时改为 host.docker.internal:9080
+    # api-base-host: 'localhost'                # APISIX 按 Host 路由时设置
+    # api-context-path: '/dataease'             # DataEase 配置了 DE_CONTEXT_PATH 时设置
+    api-key: ''
+    api-key-header: 'X-DE-API-KEY'
+    # 嵌入式：chart-view 用 9080；数字大屏用 screen-base-url（8100 原生路径）
+    embed:
+      base-url: 'http://localhost:9080'
+      screen-base-url: 'http://localhost:8100'
+    # 原生模式（逐条 org/user create）：在 DataEase 系统 API 页面创建 API Key 获取
+    access-key: ${YUDAO_DATAEASE_ACCESS_KEY:wDa7AnghajelnRSX}
+    secret-key: ${YUDAO_DATAEASE_SECRET_KEY:3O6gvY6GMmesOIW0}
+    sync-mode: native
+    default-role-id: '2'   # 必填：DataEase 角色数字 ID（组织管理→权限配置 中查看）。2 通常为普通用户，按实际修改
+    admin-role-id: '1'     # 自动生成映射时，管理员类角色对应的 DataEase 角色 ID
+    user-role-id: '2'      # 自动生成映射时，非管理员角色对应的 DataEase 角色 ID
+    # 组织切换接口（创建用户前调用），已验证 9080+POST+user/switch 有效
+    switch-org-path: '/de2api/user/switch/'
+    switch-org-method: 'POST'
+    # switch 失败时仍尝试 createUser（需先切换才正确，慎用）
+    switch-org-optional: false
+    org-default-id: 1
+    health-path: '/'
+    full-sync-path: '/de2api/open/sync/full'
+    increment-sync-path: '/de2api/open/sync/increment'
+    sso-authorize-url: 'http://localhost:8100'
+    sso-default-redirect-uri: 'http://localhost:48080/dataease-callback'
+    sso-scope: 'openid profile email'
+    oidc-social-type: 32
+    oidc-redirect-whitelist:
+      - 'http://localhost:48080/dataease-callback'
+      - 'http://localhost/dataease-callback'
+      - 'http://localhost:5173/dataease-callback'
+      - 'yudaouiadminapp://bi-callback'
+    sync-cron: '0 0/10 * * * ?'
+    max-retries: 2
+    retry-interval-ms: 1500
+    # 数据权限过滤：定时任务同步时的兜底配置。Web 端执行全量同步时由页面动态传入，优先于此处
+    # data-filter:
+    #   enabled: true
+    #   dept-id-variable-id: ''
+    #   data-scope-variable-id: ''
+    #   data-scope-dept-ids-variable-id: ''
+    #   user-id-variable-id: ''
 
 justauth:
   enabled: true

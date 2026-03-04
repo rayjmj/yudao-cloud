@@ -29,7 +29,7 @@ public class ExpoPushSender {
 
     private static final String EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
-    @Resource
+    @Resource(name = "rocketChatRestTemplate")
     private RestTemplate restTemplate;
 
     @PostConstruct

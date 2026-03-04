@@ -156,6 +156,17 @@
             <artifactId>hutool-extra</artifactId> <!-- 邮件 -->
         </dependency>
 
+        <!-- DataEase API 认证（JWT + AES） -->
+        <dependency>
+            <groupId>com.auth0</groupId>
+            <artifactId>java-jwt</artifactId>
+            <version>4.4.0</version>
+        </dependency>
+        <dependency>
+            <groupId>commons-codec</groupId>
+            <artifactId>commons-codec</artifactId>
+        </dependency>
+
         <!-- 阿里云移动推送（Android 端推送）：core 提供 DefaultAcsClient/DefaultProfile，push 提供 PushRequest/PushResponse -->
         <dependency>
             <groupId>com.aliyun</groupId>

@@ -5,7 +5,6 @@ import cn.iocoder.yudao.module.system.service.speech.SpeechService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -37,7 +36,6 @@ public class SpeechController {
 
     @PostMapping("/recognize")
     @Operation(summary = "语音转文字（上传文件）")
-    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
     public CommonResult<SpeechRecognizeRespVO> recognize(@RequestParam("file") MultipartFile file) {
         String text = speechService.recognize(file);
         return success(new SpeechRecognizeRespVO(text != null ? text : ""));
@@ -45,7 +43,6 @@ public class SpeechController {
 
     @PostMapping("/recognize-by-url")
     @Operation(summary = "语音转文字（通过 URL，用于聊天室语音消息）")
-    @PreAuthorize("@ss.hasPermission('system:rocket-chat:proxy')")
     public CommonResult<SpeechRecognizeRespVO> recognizeByUrl(@Valid @RequestBody RecognizeByUrlReqVO req) {
         String url = req != null ? req.getUrl() : null;
         if (url == null || url.isBlank()) {

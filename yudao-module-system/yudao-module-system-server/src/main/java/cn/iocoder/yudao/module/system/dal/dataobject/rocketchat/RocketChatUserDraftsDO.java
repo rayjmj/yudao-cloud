@@ -22,7 +22,7 @@ public class RocketChatUserDraftsDO extends TenantBaseDO {
 
     @TableId
     private Long id;
-    /** 芋道用户编号 */
+    /** 用户编号 */
     private Long userId;
     /** 草稿 JSON：key 为 roomId 或 new:userId，value 为文案 */
     private String drafts;

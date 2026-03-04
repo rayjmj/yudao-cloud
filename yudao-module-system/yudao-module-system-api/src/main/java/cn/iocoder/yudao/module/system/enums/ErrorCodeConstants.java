@@ -182,4 +182,7 @@ public interface ErrorCodeConstants {
     // ========== Rocket.Chat 1-002-031-000 ==========
     ErrorCode ROCKET_CHAT_VOICE_DURATION_EXCEED = new ErrorCode(1_002_031_000, "单条语音最长 60 秒，请分段发送");
 
+    // ========== DataEase 1-002-032-000 ==========
+    ErrorCode DATAEASE_EMBED_NOT_CONFIGURED = new ErrorCode(1_002_032_000, "DataEase 嵌入式未配置");
+    ErrorCode DATAEASE_EMBED_FORBIDDEN = new ErrorCode(1_002_032_001, "无权限访问该 DataEase 大屏，请确认菜单授权");
 }

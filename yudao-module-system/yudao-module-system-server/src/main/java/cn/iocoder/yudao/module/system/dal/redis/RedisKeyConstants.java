@@ -114,4 +114,10 @@ public interface RedisKeyConstants {
      */
     String AUTH_SCAN_LOGIN_TICKET = "auth:scan_login:ticket:%s";
 
+    /**
+     * DataEase OIDC state 缓存
+     * KEY: auth:dataease:oidc:state:{state}
+     */
+    String AUTH_DATAEASE_OIDC_STATE = "auth:dataease:oidc:state:%s";
+
 }

@@ -220,6 +220,36 @@ yudao:
     admin-username: 'raycheung'
     admin-password: '@Jimeijing0219'
     user-password-secret: 'yudao-rc-secret'
+  dataease: # DataEase 集成（本地联调）
+    enabled: true
+    base-url: 'http://localhost:8100'          # Web 端口
+    api-base-url: 'http://localhost:9080'      # de2api 必须走 9080（ASK 认证），8100 直连 switch 会 500
+    api-key: ''
+    api-key-header: 'X-DE-API-KEY'
+    # 必填：在 DataEase 组织管理 → 系统 API → 创建 API Key，将 accessKey/secretKey 填入下面或设置环境变量
+    access-key: ${YUDAO_DATAEASE_ACCESS_KEY:wDa7AnghajelnRSX}
+    secret-key: ${YUDAO_DATAEASE_SECRET_KEY:3O6gvY6GMmesOIW0}
+    sync-mode: native
+    default-role-id: ''    # 必填：在 DataEase 组织管理→权限配置 中查看目标角色的数字 ID
+    switch-org-path: '/de2api/user/switch/'    # 已验证有效
+    switch-org-method: 'POST'
+    switch-org-optional: false
+    org-default-id: 1
+    health-path: '/'
+    full-sync-path: '/de2api/open/sync/full'
+    increment-sync-path: '/de2api/open/sync/increment'
+    sso-authorize-url: 'http://localhost:8100'
+    sso-default-redirect-uri: 'http://localhost:48080/dataease-callback'
+    sso-scope: 'openid profile email'
+    oidc-social-type: 32
+    oidc-redirect-whitelist:
+      - 'http://localhost:48080/dataease-callback'
+      - 'http://localhost/dataease-callback'
+      - 'http://localhost:5173/dataease-callback'
+      - 'yudaouiadminapp://bi-callback'
+    sync-cron: '0 0/10 * * * ?'
+    max-retries: 2
+    retry-interval-ms: 1500
 
 justauth:
   enabled: true
