@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingPageReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
@@ -50,5 +51,13 @@ public interface MeetingBookingMapper extends BaseMapperX<MeetingBookingDO> {
                 .lt(MeetingBookingDO::getStartTime, dayEnd)
                 .gt(MeetingBookingDO::getEndTime, dayStart)
                 .orderByAsc(MeetingBookingDO::getStartTime));
+    }
+
+    /** 将已过期的「已预约」自动标记为「已结束」（查询时懒更新） */
+    default int updateExpiredToEnded(LocalDateTime now) {
+        return update(new LambdaUpdateWrapper<MeetingBookingDO>()
+                .eq(MeetingBookingDO::getStatus, MeetingBookingDO.STATUS_BOOKED)
+                .lt(MeetingBookingDO::getEndTime, now)
+                .set(MeetingBookingDO::getStatus, MeetingBookingDO.STATUS_ENDED));
     }
 }

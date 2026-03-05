@@ -26,6 +26,8 @@ import java.util.stream.Collectors;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.MEETING_BOOKING_CONFLICT;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.MEETING_BOOKING_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.MEETING_BOOKING_CANCEL_NOT_ALLOWED;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.MEETING_BOOKING_SIGN_IN_NOT_ALLOWED;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.MEETING_ROOM_NOT_EXISTS;
 
 /**
@@ -91,9 +93,38 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
         if (booking == null) {
             throw exception(MEETING_BOOKING_NOT_EXISTS);
         }
+        // 仅「已预约」且未过结束时间可取消
+        if (!MeetingBookingDO.STATUS_BOOKED.equals(booking.getStatus())) {
+            throw exception(MEETING_BOOKING_CANCEL_NOT_ALLOWED);
+        }
+        if (!LocalDateTime.now().isBefore(booking.getEndTime())) {
+            throw exception(MEETING_BOOKING_CANCEL_NOT_ALLOWED);
+        }
         MeetingBookingDO update = new MeetingBookingDO();
         update.setId(id);
         update.setStatus(MeetingBookingDO.STATUS_CANCELLED);
+        meetingBookingMapper.updateById(update);
+    }
+
+    @Override
+    public void signInBooking(Long id, Long userId) {
+        MeetingBookingDO booking = meetingBookingMapper.selectById(id);
+        if (booking == null) {
+            throw exception(MEETING_BOOKING_NOT_EXISTS);
+        }
+        if (!userId.equals(booking.getBookerId())) {
+            throw exception(MEETING_BOOKING_SIGN_IN_NOT_ALLOWED);
+        }
+        if (!MeetingBookingDO.STATUS_BOOKED.equals(booking.getStatus())) {
+            throw exception(MEETING_BOOKING_SIGN_IN_NOT_ALLOWED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(booking.getStartTime()) || !now.isBefore(booking.getEndTime())) {
+            throw exception(MEETING_BOOKING_SIGN_IN_NOT_ALLOWED);
+        }
+        MeetingBookingDO update = new MeetingBookingDO();
+        update.setId(id);
+        update.setStatus(MeetingBookingDO.STATUS_SIGNED);
         meetingBookingMapper.updateById(update);
     }
 
@@ -104,6 +135,8 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
 
     @Override
     public PageResult<MeetingBookingDO> getBookingPage(MeetingBookingPageReqVO pageReqVO) {
+        // 查询前懒更新：将已过期的「已预约」自动标记为「已结束」
+        meetingBookingMapper.updateExpiredToEnded(LocalDateTime.now());
         return meetingBookingMapper.selectPage(pageReqVO);
     }
 
@@ -112,6 +145,7 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
         if (roomId == null || date == null) {
             return Collections.emptyList();
         }
+        meetingBookingMapper.updateExpiredToEnded(LocalDateTime.now());
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
         List<MeetingBookingDO> list = meetingBookingMapper.selectByRoomIdAndDate(roomId, dayStart, dayEnd);

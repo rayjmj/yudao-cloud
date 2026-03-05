@@ -87,6 +87,8 @@ public interface ErrorCodeConstants {
     ErrorCode MEETING_ROOM_NOT_EXISTS = new ErrorCode(1_001_009_000, "会议室不存在");
     ErrorCode MEETING_BOOKING_NOT_EXISTS = new ErrorCode(1_001_009_001, "预约记录不存在");
     ErrorCode MEETING_BOOKING_CONFLICT = new ErrorCode(1_001_009_002, "该时间段与已有预约冲突，请选择其他时段");
+    ErrorCode MEETING_BOOKING_SIGN_IN_NOT_ALLOWED = new ErrorCode(1_001_009_003, "当前不可签到，仅限本人在会议时间内签到");
+    ErrorCode MEETING_BOOKING_CANCEL_NOT_ALLOWED = new ErrorCode(1_001_009_004, "预约已过期或已结束，无法取消");
 
     // ========== HR 公告 / 新闻 1-001_010_000 ==========
     ErrorCode HR_ANNOUNCEMENT_NOT_EXISTS = new ErrorCode(1_001_010_000, "公告不存在");

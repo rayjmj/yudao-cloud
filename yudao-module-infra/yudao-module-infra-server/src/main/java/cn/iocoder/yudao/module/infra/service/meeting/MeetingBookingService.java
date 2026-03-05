@@ -22,6 +22,9 @@ public interface MeetingBookingService {
 
     void cancelBooking(Long id);
 
+    /** 签到：将已预约且处在会议时间内、且为本人的预约标记为已签到 */
+    void signInBooking(Long id, Long userId);
+
     MeetingBookingDO getBooking(Long id);
 
     PageResult<MeetingBookingDO> getBookingPage(MeetingBookingPageReqVO pageReqVO);

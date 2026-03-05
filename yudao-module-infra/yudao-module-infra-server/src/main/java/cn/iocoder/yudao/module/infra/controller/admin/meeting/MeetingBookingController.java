@@ -77,6 +77,14 @@ public class MeetingBookingController {
         return success(true);
     }
 
+    @PutMapping("/sign-in")
+    @Operation(summary = "签到（仅限本人在会议时间内操作）")
+    @Parameter(name = "id", description = "预约编号", required = true)
+    public CommonResult<Boolean> signInBooking(@RequestParam("id") Long id) {
+        meetingBookingService.signInBooking(id, getLoginUserId());
+        return success(true);
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得预约详情")
     @Parameter(name = "id", description = "编号", required = true)
