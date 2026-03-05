@@ -21,8 +21,10 @@ import org.flowable.common.engine.impl.db.SuspensionState;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.Model;
+import org.flowable.engine.ProcessEngineConfiguration;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.repository.ProcessDefinitionQuery;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -54,6 +56,14 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
     @Resource
     private AdminUserApi adminUserApi;
 
+    @Value("${yudao.tenant.enable:true}")
+    private Boolean tenantEnable;
+
+    /** 多租户关闭时，流程定义多为 NO_TENANT_ID，查询时使用空租户以匹配 */
+    private String getProcessDefinitionTenantId() {
+        return Boolean.TRUE.equals(tenantEnable) ? FlowableUtils.getTenantId() : ProcessEngineConfiguration.NO_TENANT_ID;
+    }
+
     @Override
     public ProcessDefinition getProcessDefinition(String id) {
         return repositoryService.getProcessDefinition(id);
@@ -83,7 +93,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
     @Override
     public ProcessDefinition getActiveProcessDefinition(String key) {
         return repositoryService.createProcessDefinitionQuery()
-                .processDefinitionTenantId(FlowableUtils.getTenantId())
+                .processDefinitionTenantId(getProcessDefinitionTenantId())
                 .processDefinitionKey(key).active().singleResult();
     }
 
@@ -137,7 +147,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
         Deployment deploy = repositoryService.createDeployment()
                 .key(model.getKey()).name(model.getName()).category(model.getCategory())
                 .addBytes(model.getKey() + BpmnModelConstants.BPMN_FILE_SUFFIX, bpmnBytes)
-                .tenantId(FlowableUtils.getTenantId())
+                .tenantId(getProcessDefinitionTenantId())
                 .disableSchemaValidation() // 禁用 XML Schema 验证，因为有自定义的属性
                 .deploy();
 
@@ -215,7 +225,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
     @Override
     public PageResult<ProcessDefinition> getProcessDefinitionPage(BpmProcessDefinitionPageReqVO pageVO) {
         ProcessDefinitionQuery query = repositoryService.createProcessDefinitionQuery();
-        query.processDefinitionTenantId(FlowableUtils.getTenantId());
+        query.processDefinitionTenantId(getProcessDefinitionTenantId());
         if (StrUtil.isNotBlank(pageVO.getKey())) {
             query.processDefinitionKey(pageVO.getKey());
         }
@@ -239,7 +249,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
             query.active();
         }
         // 执行查询
-        query.processDefinitionTenantId(FlowableUtils.getTenantId());
+        query.processDefinitionTenantId(getProcessDefinitionTenantId());
         return query.list();
     }
 

@@ -222,7 +222,7 @@ yudao:
     user-password-secret: 'yudao-rc-secret'
   dataease: # DataEase 集成（本地联调）
     enabled: true
-    base-url: 'http://localhost:8100'          # Web 端口
+    base-url: 'http://10.0.2.2:8100'          # Web 端口
     api-base-url: 'http://localhost:9080'      # de2api 必须走 9080（ASK 认证），8100 直连 switch 会 500
     api-key: ''
     api-key-header: 'X-DE-API-KEY'

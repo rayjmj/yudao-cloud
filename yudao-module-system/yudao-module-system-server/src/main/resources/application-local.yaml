@@ -199,7 +199,7 @@ yudao:
     user-password-secret: 'yudao-rc-secret'
   dataease: # DataEase 集成（本地联调）
     enabled: true
-    base-url: 'http://localhost:9080'          # Web 端口
+    base-url: 'http://10.0.2.2:9080'          # Web 端口
     api-base-url: 'http://localhost:9080'       # 后端在 Docker 内时改为 host.docker.internal:9080
     # api-base-host: 'localhost'                # APISIX 按 Host 路由时设置
     # api-context-path: '/dataease'             # DataEase 配置了 DE_CONTEXT_PATH 时设置
