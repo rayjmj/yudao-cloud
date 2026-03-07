@@ -4455,13 +4455,17 @@ VALUES ('部门云盘', 'infra:cloud:dept', 2, 2, @cloud_menu_id, 'dept', 'ep:of
 INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 VALUES ('企业空间', 'infra:cloud:enterprise', 2, 3, @cloud_menu_id, 'enterprise', 'ep:home-filled', 'infra/cloud/enterprise/index', 'CloudEnterprise', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
 
+-- 二级菜单：传输列表
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('传输列表', 'infra:cloud:transfer', 2, 4, @cloud_menu_id, 'transfer', 'ep:upload-filled', 'infra/cloud/transfer/index', 'CloudTransfer', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
+
 -- 二级菜单：我的分享
 INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('我的分享', 'infra:cloud:share', 2, 4, @cloud_menu_id, 'share', 'ep:share', 'infra/cloud/share/index', 'CloudShare', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
+VALUES ('我的分享', 'infra:cloud:share', 2, 5, @cloud_menu_id, 'share', 'ep:share', 'infra/cloud/share/index', 'CloudShare', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 二级菜单：回收站
 INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('回收站', 'infra:cloud:recycle', 2, 5, @cloud_menu_id, 'recycle', 'ep:delete', 'infra/cloud/recycle/index', 'CloudRecycle', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
+VALUES ('回收站', 'infra:cloud:recycle', 2, 6, @cloud_menu_id, 'recycle', 'ep:delete', 'infra/cloud/recycle/index', 'CloudRecycle', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- ----------------------------
 -- 云盘权限按钮 - 我的云盘
@@ -4524,6 +4528,15 @@ INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `p
 ('回收站恢复', 'infra:cloud:recycle:restore', 3, 2, @recycle_menu_id, '', '', '', '', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0'),
 ('回收站删除', 'infra:cloud:recycle:delete', 3, 3, @recycle_menu_id, '', '', '', '', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0'),
 ('清空回收站', 'infra:cloud:recycle:clear', 3, 4, @recycle_menu_id, '', '', '', '', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0');
+
+-- ----------------------------
+-- 云盘权限按钮 - 传输列表
+-- ----------------------------
+
+-- 传输列表权限按钮（使用子查询获取 parent_id，避免 @transfer_menu_id 为 NULL）
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT '传输列表查询', 'infra:cloud:transfer:query', 3, 1, id, '', '', '', '', 0, b'1', b'1', b'0', 'admin', NOW(), 'admin', NOW(), b'0'
+FROM system_menu WHERE name = '传输列表' AND path = 'transfer' AND deleted = 0 LIMIT 1;
 
 -- ----------------------------
 -- 云盘权限按钮 - 企业空间

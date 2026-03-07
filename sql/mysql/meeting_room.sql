@@ -68,21 +68,24 @@ CREATE TABLE IF NOT EXISTS `meeting_booking` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会议室预约记录';
 
 -- ----------------------------
--- 3. 菜单 SQL（挂载于 HR 系统一级菜单下）
--- 菜单结构：HR系统 > 会议室(目录) > 会议室管理/会议室预订
--- 执行前请确保 HR 系统一级菜单已存在；若无则需先在 system_menu 中创建（name='HR系统', path='/hr'）
+-- 3. 菜单 SQL（挂载于工作流程一级菜单下）
+-- 菜单结构：工作流程 > 会议室(目录) > 会议室管理/会议室预订
+-- 执行前请确保工作流程一级菜单已存在（name='工作流程', path='/bpm', id 通常为 1185）
 -- 若表 system_menu 有 tenant_id 等字段，请按项目规范在 INSERT 中补全
 -- ----------------------------
 
--- 3.1 获取 HR 系统一级菜单 ID（path='/hr'）
-SET @hr_parent_id = (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1);
+-- 3.1 获取工作流程一级菜单 ID（path='/bpm'），若未找到则使用 1185
+SET @bpm_parent_id = (SELECT COALESCE(
+  (SELECT id FROM system_menu WHERE path = '/bpm' AND parent_id = 0 AND deleted = 0 LIMIT 1),
+  1185
+));
 
--- 3.2 会议室（二级目录菜单）
+-- 3.2 会议室（二级目录菜单，挂在工作流程下）
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted)
-VALUES ('会议室', '', 1, 15, @hr_parent_id, 'meeting', 'ep:calendar', '', 0, NOW(), NOW(), '1', '1', 0);
+VALUES ('会议室', '', 1, 15, @bpm_parent_id, 'meeting', 'ep:calendar', '', 0, NOW(), NOW(), '1', '1', 0);
 
 -- 3.3 获取会议室二级菜单 ID
-SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @hr_parent_id AND deleted = 0 LIMIT 1);
+SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @bpm_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
 
 -- 3.4 会议室管理（挂载到会议室二级菜单下）
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted)

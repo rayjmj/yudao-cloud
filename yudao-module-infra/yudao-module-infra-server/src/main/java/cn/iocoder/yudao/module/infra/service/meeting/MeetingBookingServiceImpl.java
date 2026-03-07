@@ -19,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -94,7 +95,7 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
             throw exception(MEETING_BOOKING_NOT_EXISTS);
         }
         // 仅「已预约」且未过结束时间可取消
-        if (!MeetingBookingDO.STATUS_BOOKED.equals(booking.getStatus())) {
+        if (!Objects.equals(booking.getStatus(), MeetingBookingDO.STATUS_BOOKED)) {
             throw exception(MEETING_BOOKING_CANCEL_NOT_ALLOWED);
         }
         if (!LocalDateTime.now().isBefore(booking.getEndTime())) {
@@ -115,7 +116,7 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
         if (!userId.equals(booking.getBookerId())) {
             throw exception(MEETING_BOOKING_SIGN_IN_NOT_ALLOWED);
         }
-        if (!MeetingBookingDO.STATUS_BOOKED.equals(booking.getStatus())) {
+        if (!Objects.equals(booking.getStatus(), MeetingBookingDO.STATUS_BOOKED)) {
             throw exception(MEETING_BOOKING_SIGN_IN_NOT_ALLOWED);
         }
         LocalDateTime now = LocalDateTime.now();
