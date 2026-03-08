@@ -40,4 +40,12 @@ public interface PushTokenService {
      */
     List<PushTokenDO> getTokensByUser(Long userId, Integer userType);
 
+    /**
+     * 获取指定用户类型下所有已绑定 Token 的用户 ID 列表（去重）
+     *
+     * @param userType 用户类型
+     * @return 用户 ID 列表
+     */
+    java.util.List<Long> getDistinctUserIdsByUserType(Integer userType);
+
 }

@@ -236,6 +236,16 @@ public interface RocketChatService {
      */
     void setRecallPlaceholdersJson(Long yudaoUserId, Integer userType, String placeholdersJson);
 
+    /**
+     * 同步 IM 推送偏好到 Rocket.Chat（users.setPreferences pushNotifications）
+     * 当用户在 App 设置页关闭/开启「IM 聊天」推送时，后端保存偏好后调用此方法，使 RC 侧生效。
+     *
+     * @param yudaoUserId 用户 ID
+     * @param userType    用户类型
+     * @param enabled     true=接收所有 IM 推送（all），false=不接收 IM 推送（nothing）
+     */
+    void setPushNotificationsPreference(Long yudaoUserId, Integer userType, boolean enabled);
+
     /** 文件代理下载结果 */
     class FileProxyResult {
         private byte[] data;

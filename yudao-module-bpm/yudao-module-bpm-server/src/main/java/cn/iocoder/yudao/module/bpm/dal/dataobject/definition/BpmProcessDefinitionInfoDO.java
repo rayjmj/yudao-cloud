@@ -74,6 +74,14 @@ public class BpmProcessDefinitionInfoDO extends BaseDO {
      * 描述
      */
     private String description;
+    /**
+     * 流程名称多语言 JSON，如 {"zh":"补卡申请","en":"Punch Card","ja":"打刻申請"}
+     */
+    private String nameI18n;
+    /**
+     * 流程描述多语言 JSON
+     */
+    private String descriptionI18n;
 
     /**
      * 表单类型

@@ -10,16 +10,28 @@ import cn.iocoder.yudao.module.bpm.dal.dataobject.report.BpmReportReceiverDO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.report.BpmReportTemplateDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.report.BpmReportMapper;
 import cn.iocoder.yudao.module.bpm.dal.mysql.report.BpmReportReceiverMapper;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.push.AppPushApi;
+import cn.iocoder.yudao.module.system.api.push.PushCategoryConstants;
+import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendReqDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import cn.hutool.core.util.StrUtil;
+
+import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
@@ -29,6 +41,7 @@ import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class BpmReportServiceImpl implements BpmReportService {
 
     @Resource
@@ -39,6 +52,15 @@ public class BpmReportServiceImpl implements BpmReportService {
 
     @Resource
     private BpmReportTemplateService reportTemplateService;
+
+    @Resource
+    private AppPushApi appPushApi;
+
+    @Resource
+    private NotifyMessageSendApi notifyMessageSendApi;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -89,6 +111,52 @@ public class BpmReportServiceImpl implements BpmReportService {
                             .build())
                     .collect(Collectors.toList());
             reportReceiverMapper.insertBatch(receivers);
+        }
+
+        // 已提交时，向接收人发送站内信 + App 推送（report_received），去重且排除提交人
+        if (report.getStatus() != null && report.getStatus() == 1 && CollUtil.isNotEmpty(createReqVO.getReceiverIds())) {
+            String reportTitle = report.getTitle() != null ? report.getTitle() : "汇报";
+            String senderName = "同事";
+            try {
+                AdminUserRespDTO sender = adminUserApi.getUser(userId).getCheckedData();
+                if (sender != null && StrUtil.isNotBlank(sender.getNickname())) {
+                    senderName = sender.getNickname();
+                }
+            } catch (Exception e) {
+                log.debug("[BpmReportServiceImpl] 获取发起人昵称失败 userId={}", userId, e);
+            }
+            Map<String, Object> notifyParams = new HashMap<>();
+            notifyParams.put("reportId", report.getId());
+            notifyParams.put("reportTitle", reportTitle);
+            notifyParams.put("senderName", senderName);
+            Map<String, String> pushData = new HashMap<>();
+            pushData.put("reportId", String.valueOf(report.getId()));
+            String title = "收到汇报";
+            String body = reportTitle;
+            Set<Long> distinctReceivers = new java.util.HashSet<>(createReqVO.getReceiverIds());
+            for (Long receiverId : distinctReceivers) {
+                if (receiverId.equals(userId)) continue; // 不推送给提交人自己
+                try {
+                    NotifySendSingleToUserReqDTO notifyReq = new NotifySendSingleToUserReqDTO();
+                    notifyReq.setUserId(receiverId);
+                    notifyReq.setTemplateCode("report_received");
+                    notifyReq.setTemplateParams(notifyParams);
+                    notifyMessageSendApi.sendSingleMessageToAdmin(notifyReq).checkError();
+                } catch (Exception e) {
+                    log.warn("[BpmReportServiceImpl] 汇报站内信失败 reportId={} receiverId={}", report.getId(), receiverId, e);
+                }
+                try {
+                    AppPushSendReqDTO req = new AppPushSendReqDTO();
+                    req.setUserId(receiverId);
+                    req.setTitle(title);
+                    req.setBody(body);
+                    req.setData(pushData);
+                    req.setCategory(PushCategoryConstants.REPORT_RECEIVED);
+                    appPushApi.sendPushToAdmin(req);
+                } catch (Exception e) {
+                    log.warn("[BpmReportServiceImpl] 汇报推送失败 reportId={} receiverId={}", report.getId(), receiverId, e);
+                }
+            }
         }
 
         return report.getId();

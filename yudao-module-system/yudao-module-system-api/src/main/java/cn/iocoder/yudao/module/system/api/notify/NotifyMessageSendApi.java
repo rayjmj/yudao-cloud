@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.api.notify;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendToAllAdminsReqDTO;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.enums.ApiConstants;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,5 +25,9 @@ public interface NotifyMessageSendApi {
     @PostMapping(PREFIX + "/send-single-member")
     @Operation(summary = "发送单条站内信给 Member 用户")
     CommonResult<Long> sendSingleMessageToMember(@Valid @RequestBody NotifySendSingleToUserReqDTO reqDTO);
+
+    @PostMapping(PREFIX + "/send-to-all-admins")
+    @Operation(summary = "按模版向所有 Admin 用户发送站内信（与推送全员一致：仅已绑定 Token 的用户）")
+    CommonResult<Integer> sendToAllAdmins(@Valid @RequestBody NotifySendToAllAdminsReqDTO reqDTO);
 
 }

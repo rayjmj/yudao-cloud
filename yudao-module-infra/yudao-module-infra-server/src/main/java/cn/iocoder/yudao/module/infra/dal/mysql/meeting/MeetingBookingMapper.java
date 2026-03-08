@@ -53,6 +53,15 @@ public interface MeetingBookingMapper extends BaseMapperX<MeetingBookingDO> {
                 .orderByAsc(MeetingBookingDO::getStartTime));
     }
 
+    /** 查询即将开始的会议（用于会议提醒推送，startTime 在 [from, to) 之间，状态为已预约/已签到） */
+    default List<MeetingBookingDO> selectListStartingBetween(LocalDateTime from, LocalDateTime to) {
+        return selectList(new LambdaQueryWrapperX<MeetingBookingDO>()
+                .in(MeetingBookingDO::getStatus, MeetingBookingDO.STATUS_BOOKED, MeetingBookingDO.STATUS_SIGNED)
+                .ge(MeetingBookingDO::getStartTime, from)
+                .lt(MeetingBookingDO::getStartTime, to)
+                .orderByAsc(MeetingBookingDO::getStartTime));
+    }
+
     /** 将已过期的「已预约」自动标记为「已结束」（查询时懒更新） */
     default int updateExpiredToEnded(LocalDateTime now) {
         return update(new LambdaUpdateWrapper<MeetingBookingDO>()

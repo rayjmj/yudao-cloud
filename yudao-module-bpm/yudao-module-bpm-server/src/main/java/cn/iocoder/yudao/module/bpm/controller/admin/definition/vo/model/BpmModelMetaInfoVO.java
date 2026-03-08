@@ -34,6 +34,12 @@ public class BpmModelMetaInfoVO {
     @Schema(description = "流程描述", example = "我是描述")
     private String description;
 
+    @Schema(description = "流程名称多语言 JSON", example = "{\"zh\":\"补卡申请\",\"en\":\"Punch Card\",\"ja\":\"打刻申請\"}")
+    private String nameI18n;
+
+    @Schema(description = "流程描述多语言 JSON", example = "{\"zh\":\"描述\",\"en\":\"Description\",\"ja\":\"説明\"}")
+    private String descriptionI18n;
+
     @Schema(description = "流程类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @InEnum(BpmModelTypeEnum.class)
     @NotNull(message = "流程类型不能为空")

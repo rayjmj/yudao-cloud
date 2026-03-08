@@ -17,6 +17,9 @@ public class BpmReportTemplateRespVO {
     @Schema(description = "模板名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "日报")
     private String name;
 
+    @Schema(description = "模板名称多语言 JSON", example = "{\"zh\":\"日报\",\"en\":\"Daily Report\",\"ja\":\"日報\"}")
+    private String nameI18n;
+
     @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
@@ -25,6 +28,9 @@ public class BpmReportTemplateRespVO {
 
     @Schema(description = "模板说明", example = "每日工作汇报")
     private String description;
+
+    @Schema(description = "模板说明多语言 JSON", example = "{\"zh\":\"每日工作汇报\",\"en\":\"Daily work report\",\"ja\":\"日次業務報告\"}")
+    private String descriptionI18n;
 
     @Schema(description = "模板字段定义")
     private List<BpmReportTemplateDO.TemplateField> fields;

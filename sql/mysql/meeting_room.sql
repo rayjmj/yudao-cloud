@@ -108,3 +108,14 @@ SET @meeting_booking_menu_id = (SELECT id FROM system_menu WHERE path = 'booking
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted) VALUES
 ('预约查询', 'hr:meeting-booking:query', 3, 1, @meeting_booking_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0),
 ('预约取消', 'hr:meeting-booking:cancel', 3, 2, @meeting_booking_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0);
+
+-- =============================================
+-- 4. 定时任务注册（会议开始前提醒）
+-- 在「基础设施 → 定时任务」页面统一管理
+-- =============================================
+DELETE FROM `infra_job` WHERE `handler_name` = 'meetingRemindJob';
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`,
+    `retry_count`, `retry_interval`, `monitor_timeout`,
+    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('会议开始前提醒 Job', 1, 'meetingRemindJob', '', '0 0/5 * * * ?',
+    1, 0, 0, '1', NOW(), '1', NOW(), b'0');

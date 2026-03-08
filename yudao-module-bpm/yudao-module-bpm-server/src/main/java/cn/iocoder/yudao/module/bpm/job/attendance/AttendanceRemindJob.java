@@ -1,27 +1,33 @@
 package cn.iocoder.yudao.module.bpm.job.attendance;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceGroupDO;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceRecordDO;
+import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceRecordMapper;
+import cn.iocoder.yudao.module.bpm.service.attendance.BpmAttendanceGroupService;
 import cn.iocoder.yudao.module.bpm.job.InfraJobStatusChecker;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.push.AppPushApi;
+import cn.iocoder.yudao.module.system.api.push.PushCategoryConstants;
+import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendReqDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalTime;
+import java.time.LocalDate;
+import java.util.*;
 
 /**
  * 考勤打卡提醒定时任务
  *
  * <p>每天执行两次：</p>
  * <ul>
- *   <li>上午 9:05 - 检查未签到的员工，发送上班打卡提醒</li>
- *   <li>下午 17:55 - 提醒即将下班的员工记得签退</li>
- * </ul>
- *
- * <p>提醒方式：</p>
- * <ul>
- *   <li>系统站内消息</li>
- *   <li>TODO: 对接企业微信/钉钉消息推送</li>
- *   <li>TODO: 对接短信推送</li>
+ *   <li>上午 9:05 - 检查未签到的员工，发送上班打卡提醒（含 App 推送）</li>
+ *   <li>下午 17:55 - 提醒即将下班的员工记得签退（含 App 推送）</li>
  * </ul>
  *
  * <p>管理入口：基础设施 → 定时任务</p>
@@ -32,9 +38,26 @@ public class AttendanceRemindJob {
 
     private static final String HANDLER_CHECK_IN = "attendanceCheckInRemindJob";
     private static final String HANDLER_CHECK_OUT = "attendanceCheckOutRemindJob";
+    private static final int TYPE_CHECK_IN = 1;
+    private static final int TYPE_CHECK_OUT = 2;
 
     @Resource
     private InfraJobStatusChecker jobStatusChecker;
+
+    @Resource
+    private BpmAttendanceGroupService attendanceGroupService;
+
+    @Resource
+    private BpmAttendanceRecordMapper attendanceRecordMapper;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+
+    @Resource
+    private AppPushApi appPushApi;
+
+    @Resource
+    private NotifyMessageSendApi notifyMessageSendApi;
 
     /**
      * 上午 9:05 执行 - 上班打卡提醒
@@ -74,29 +97,88 @@ public class AttendanceRemindJob {
 
     /**
      * 发送上班打卡提醒
-     * 查找当天应签到但未签到的员工，发送提醒消息
+     * 查找考勤组内当天应签到但未签到的员工，发送 App 推送
      */
     private int sendCheckInRemind() {
-        // TODO: 查询排班表，找出当天应上班但 9:05 前仍未打卡的员工
-        // TODO: 通过站内消息/企业微信/短信等渠道发送提醒
-        // 1. 查询所有考勤组中，今天应上班的员工列表
-        // 2. 查询 bpm_attendance_record，过滤出今天有 type=1（签到）记录的员工
-        // 3. 差集 = 未打卡员工
-        // 4. 发送消息通知
-        log.info("[AttendanceRemindJob] 上班打卡提醒（待完善业务逻辑）");
-        return 0;
+        Set<Long> allMemberIds = collectAllGroupMemberIds();
+        if (CollUtil.isEmpty(allMemberIds)) return 0;
+        LocalDate today = LocalDate.now();
+        int sent = 0;
+        for (Long userId : allMemberIds) {
+            List<BpmAttendanceRecordDO> records = attendanceRecordMapper.selectByUserIdAndDate(userId, today);
+            boolean hasCheckIn = records != null && records.stream().anyMatch(r -> TYPE_CHECK_IN == r.getType());
+            if (!hasCheckIn) {
+                sent += sendAttendanceNotifyAndPush(userId, "上班打卡提醒", "记得及时上班打卡哦", "attendance_remind_check_in");
+            }
+        }
+        return sent;
     }
 
     /**
      * 发送下班打卡提醒
-     * 提醒即将下班的员工记得签退
+     * 仅向已签到(type=1)但未签退(type=2)的员工推送，避免重复打扰
      */
     private int sendCheckOutRemind() {
-        // TODO: 查询排班表，找出当天应下班的员工，发送签退提醒
-        // 1. 查询所有考勤组中，今天应上班的员工列表
-        // 2. 发送下班打卡提醒消息
-        log.info("[AttendanceRemindJob] 下班打卡提醒（待完善业务逻辑）");
-        return 0;
+        Set<Long> allMemberIds = collectAllGroupMemberIds();
+        if (CollUtil.isEmpty(allMemberIds)) return 0;
+        LocalDate today = LocalDate.now();
+        int sent = 0;
+        for (Long userId : allMemberIds) {
+            List<BpmAttendanceRecordDO> records = attendanceRecordMapper.selectByUserIdAndDate(userId, today);
+            boolean hasCheckIn = records != null && records.stream().anyMatch(r -> TYPE_CHECK_IN == r.getType());
+            boolean hasCheckOut = records != null && records.stream().anyMatch(r -> TYPE_CHECK_OUT == r.getType());
+            if (hasCheckIn && !hasCheckOut) {
+                sent += sendAttendanceNotifyAndPush(userId, "下班打卡提醒", "记得及时下班签退哦", "attendance_remind_check_out");
+            }
+        }
+        return sent;
+    }
+
+    /** 汇总所有开启考勤组的成员 ID（含 memberUserIds + memberDeptIds 展开） */
+    private Set<Long> collectAllGroupMemberIds() {
+        List<BpmAttendanceGroupDO> groups = attendanceGroupService.getGroupSimpleList();
+        if (CollUtil.isEmpty(groups)) return Collections.emptySet();
+        Set<Long> userIds = new HashSet<>();
+        for (BpmAttendanceGroupDO g : groups) {
+            if (CollUtil.isNotEmpty(g.getMemberUserIds())) {
+                userIds.addAll(g.getMemberUserIds());
+            }
+            if (CollUtil.isNotEmpty(g.getMemberDeptIds())) {
+                try {
+                    List<AdminUserRespDTO> deptUsers = adminUserApi.getUserListByDeptIds(g.getMemberDeptIds()).getCheckedData();
+                    if (CollUtil.isNotEmpty(deptUsers)) {
+                        deptUsers.forEach(u -> userIds.add(u.getId()));
+                    }
+                } catch (Exception e) {
+                    log.warn("[AttendanceRemindJob] 获取部门用户失败 deptIds={}", g.getMemberDeptIds(), e);
+                }
+            }
+        }
+        return userIds;
+    }
+
+    private int sendAttendanceNotifyAndPush(Long userId, String title, String body, String templateCode) {
+        try {
+            NotifySendSingleToUserReqDTO notifyReq = new NotifySendSingleToUserReqDTO();
+            notifyReq.setUserId(userId);
+            notifyReq.setTemplateCode(templateCode);
+            notifyReq.setTemplateParams(Collections.emptyMap());
+            notifyMessageSendApi.sendSingleMessageToAdmin(notifyReq).checkError();
+        } catch (Exception e) {
+            log.debug("[AttendanceRemindJob] 站内信失败 userId={} templateCode={}", userId, templateCode, e);
+        }
+        try {
+            AppPushSendReqDTO req = new AppPushSendReqDTO();
+            req.setUserId(userId);
+            req.setTitle(title);
+            req.setBody(body);
+            req.setCategory(PushCategoryConstants.ATTENDANCE);
+            appPushApi.sendPushToAdmin(req);
+            return 1;
+        } catch (Exception e) {
+            log.debug("[AttendanceRemindJob] 推送失败 userId={}", userId, e);
+            return 0;
+        }
     }
 
 }

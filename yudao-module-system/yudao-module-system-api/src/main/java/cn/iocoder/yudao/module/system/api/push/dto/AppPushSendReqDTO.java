@@ -23,4 +23,7 @@ public class AppPushSendReqDTO {
     @Schema(description = "扩展数据，如 processInstanceId、taskId 供 App 跳转")
     private Map<String, String> data;
 
+    @Schema(description = "推送分类，用于按用户偏好过滤：approval/attendance/report_received/report_commented/meeting_remind/announcement_news")
+    private String category;
+
 }

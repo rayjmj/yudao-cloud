@@ -11,7 +11,9 @@ import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmFormDO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmCategoryService;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmFormService;
+import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmFormFieldI18nUtils;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionService;
+import cn.hutool.core.util.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,8 +29,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -76,10 +80,13 @@ public class BpmProcessDefinitionController {
     }
 
     @GetMapping ("/list")
-    @Operation(summary = "获得流程定义列表")
+    @Operation(summary = "获得流程定义列表", description = "支持 lang 或 Accept-Language 对 formFields 做多语言解析")
     @Parameter(name = "suspensionState", description = "挂起状态", required = true, example = "1") // 参见 Flowable SuspensionState 枚举
+    @Parameter(name = "lang", description = "语言 zh/en/ja", example = "ja")
     public CommonResult<List<BpmProcessDefinitionRespVO>> getProcessDefinitionList(
-            @RequestParam("suspensionState") Integer suspensionState) {
+            @RequestParam("suspensionState") Integer suspensionState,
+            @RequestParam(value = "lang", required = false) String langParam,
+            HttpServletRequest request) {
         // 1.1 获得开启的流程定义
         List<ProcessDefinition> list = processDefinitionService.getProcessDefinitionListBySuspensionState(suspensionState);
         if (CollUtil.isEmpty(list)) {
@@ -96,9 +103,35 @@ public class BpmProcessDefinitionController {
                     || !processDefinitionService.canUserStartProcessDefinition(processDefinitionInfo, userId); // 无权限发起
         });
 
-        // 2. 拼接 VO 返回
-        return success(BpmProcessDefinitionConvert.INSTANCE.buildProcessDefinitionList(
-                list, null, processDefinitionMap, null, null));
+        // 2. 分类 Map（用于 categoryName 及多语言）
+        Map<String, BpmCategoryDO> categoryMap = categoryService.getCategoryMap(convertSet(list, ProcessDefinition::getCategory));
+        List<BpmProcessDefinitionRespVO> result = BpmProcessDefinitionConvert.INSTANCE.buildProcessDefinitionList(
+                list, null, processDefinitionMap, null, categoryMap);
+        String lang = StrUtil.isNotBlank(langParam) ? langParam : resolveLangFromRequest(request);
+        if (result != null) {
+            for (BpmProcessDefinitionRespVO vo : result) {
+                if (vo == null) continue;
+                if (StrUtil.isNotBlank(lang)) {
+                    BpmProcessDefinitionInfoDO info = processDefinitionMap.get(vo.getId());
+                    if (info != null) {
+                        if (info.getNameI18n() != null) {
+                            vo.setName(BpmFormFieldI18nUtils.resolveMapByLang(info.getNameI18n(), lang, vo.getName()));
+                        }
+                        if (info.getDescriptionI18n() != null) {
+                            vo.setDescription(BpmFormFieldI18nUtils.resolveMapByLang(info.getDescriptionI18n(), lang, vo.getDescription()));
+                        }
+                    }
+                    BpmCategoryDO cat = vo.getCategory() != null ? categoryMap.get(vo.getCategory()) : null;
+                    if (cat != null && cat.getNameI18n() != null) {
+                        vo.setCategoryName(BpmFormFieldI18nUtils.resolveMapByLang(cat.getNameI18n(), lang, cat.getName()));
+                    }
+                }
+                if (StrUtil.isNotBlank(lang) && CollUtil.isNotEmpty(vo.getFormFields())) {
+                    vo.setFormFields(BpmFormFieldI18nUtils.resolveFormFieldsByLang(vo.getFormFields(), lang));
+                }
+            }
+        }
+        return success(result);
     }
 
     @GetMapping("/simple-list")
@@ -113,12 +146,15 @@ public class BpmProcessDefinitionController {
     }
 
     @GetMapping ("/get")
-    @Operation(summary = "获得流程定义")
+    @Operation(summary = "获得流程定义", description = "支持 lang 或 Accept-Language 返回多语言表单（formFields 中 titleI18n/placeholderI18n/options[].labelI18n 会解析为对应语言）")
     @Parameter(name = "id", description = "流程编号", required = true, example = "1024")
     @Parameter(name = "key", description = "流程定义标识", required = true, example = "1024")
+    @Parameter(name = "lang", description = "语言 zh/en/ja，不传则使用 Accept-Language 或返回原文", example = "ja")
     public CommonResult<BpmProcessDefinitionRespVO> getProcessDefinition(
             @RequestParam(value = "id", required = false) String id,
-            @RequestParam(value = "key", required = false) String key) {
+            @RequestParam(value = "key", required = false) String key,
+            @RequestParam(value = "lang", required = false) String langParam,
+            HttpServletRequest request) {
         ProcessDefinition processDefinition = id != null ? processDefinitionService.getProcessDefinition(id)
                 : processDefinitionService.getActiveProcessDefinition(key);
         if (processDefinition == null) {
@@ -126,8 +162,42 @@ public class BpmProcessDefinitionController {
         }
         BpmProcessDefinitionInfoDO processDefinitionInfo = processDefinitionService.getProcessDefinitionInfo(processDefinition.getId());
         BpmnModel bpmnModel = processDefinitionService.getProcessDefinitionBpmnModel(processDefinition.getId());
-        return success(BpmProcessDefinitionConvert.INSTANCE.buildProcessDefinition(
-                processDefinition, null, processDefinitionInfo, null, null, bpmnModel));
+        BpmCategoryDO category = processDefinition.getCategory() != null
+                ? categoryService.getCategoryMap(Collections.singleton(processDefinition.getCategory())).get(processDefinition.getCategory())
+                : null;
+        BpmProcessDefinitionRespVO resp = BpmProcessDefinitionConvert.INSTANCE.buildProcessDefinition(
+                processDefinition, null, processDefinitionInfo, null, category, bpmnModel);
+        String lang = StrUtil.isNotBlank(langParam) ? langParam : resolveLangFromRequest(request);
+        if (StrUtil.isNotBlank(lang) && resp != null) {
+            if (processDefinitionInfo != null) {
+                if (processDefinitionInfo.getNameI18n() != null) {
+                    resp.setName(BpmFormFieldI18nUtils.resolveMapByLang(processDefinitionInfo.getNameI18n(), lang, resp.getName()));
+                }
+                if (processDefinitionInfo.getDescriptionI18n() != null) {
+                    resp.setDescription(BpmFormFieldI18nUtils.resolveMapByLang(processDefinitionInfo.getDescriptionI18n(), lang, resp.getDescription()));
+                }
+            }
+            if (category != null && category.getNameI18n() != null) {
+                resp.setCategoryName(BpmFormFieldI18nUtils.resolveMapByLang(category.getNameI18n(), lang, category.getName()));
+            }
+            if (CollUtil.isNotEmpty(resp.getFormFields())) {
+                resp.setFormFields(BpmFormFieldI18nUtils.resolveFormFieldsByLang(resp.getFormFields(), lang));
+            }
+        }
+        return success(resp);
+    }
+
+    /** 从 Accept-Language 解析出 zh/en/ja */
+    private static String resolveLangFromRequest(HttpServletRequest request) {
+        if (request == null) return null;
+        Locale locale = request.getLocale();
+        if (locale == null) return null;
+        String language = locale.getLanguage();
+        if (language == null) return null;
+        if (language.startsWith("zh")) return "zh";
+        if (language.startsWith("en")) return "en";
+        if (language.startsWith("ja")) return "ja";
+        return null;
     }
 
 }

@@ -2,15 +2,24 @@ package cn.iocoder.yudao.module.infra.service.job;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.quartz.config.XxlJobProperties;
 import cn.iocoder.yudao.module.infra.controller.admin.job.vo.JobPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.job.vo.JobSaveReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.job.JobDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.job.JobMapper;
 import cn.iocoder.yudao.module.infra.enums.job.JobStatusEnum;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -25,10 +34,16 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class JobServiceImpl implements JobService {
 
     @Resource
     private JobMapper jobMapper;
+
+    @Autowired(required = false)
+    private XxlJobProperties xxlJobProperties;
+
+    private final RestTemplate restTemplate = new RestTemplate();
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -69,10 +84,28 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public void triggerJob(Long id) {
-        // 校验存在
         JobDO job = validateJobExists(id);
-        // TODO: 实际触发任务执行（可以通过 Spring ApplicationEvent 或直接反射调用）
-        // 这里仅做记录，实际执行由 @Scheduled 或 XXL-Job 处理
+        if (xxlJobProperties != null && Boolean.TRUE.equals(xxlJobProperties.getEnabled())) {
+            try {
+                String addresses = xxlJobProperties.getAdmin().getAddresses();
+                String baseUrl = addresses.split(",")[0].trim();
+                if (!baseUrl.endsWith("/")) baseUrl += "/";
+                String url = baseUrl + "jobinfo/trigger";
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+                if (xxlJobProperties.getAccessToken() != null && !xxlJobProperties.getAccessToken().isEmpty()) {
+                    headers.set("XXL-JOB-ACCESS-TOKEN", xxlJobProperties.getAccessToken());
+                }
+                MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+                params.add("id", String.valueOf(id));
+                params.add("executorParam", job.getHandlerParam() != null ? job.getHandlerParam() : "");
+                HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(params, headers);
+                restTemplate.postForObject(url, request, String.class);
+            } catch (Exception e) {
+                log.warn("[triggerJob] 调用 XXL-Job Admin 触发任务失败 jobId={} handlerName={}, 请确认 infra_job.id 与 xxl_job_info.id 一致: {}",
+                        id, job.getHandlerName(), e.getMessage());
+            }
+        }
     }
 
     @Override

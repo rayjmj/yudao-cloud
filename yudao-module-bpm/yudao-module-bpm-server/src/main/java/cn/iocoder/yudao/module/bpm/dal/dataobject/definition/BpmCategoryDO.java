@@ -31,6 +31,10 @@ public class BpmCategoryDO extends BaseDO {
      */
     private String name;
     /**
+     * 分类名多语言 JSON，如 {"zh":"考勤","en":"Attendance","ja":"勤怠"}
+     */
+    private String nameI18n;
+    /**
      * 分类标志
      */
     private String code;

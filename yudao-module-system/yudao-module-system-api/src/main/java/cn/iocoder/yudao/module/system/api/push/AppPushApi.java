@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.api.push;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendReqDTO;
+import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendToAllReqDTO;
 import cn.iocoder.yudao.module.system.enums.ApiConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,5 +21,9 @@ public interface AppPushApi {
     @PostMapping(PREFIX + "/send-to-admin")
     @Operation(summary = "发送推送给 Admin 用户（如审批通知）")
     CommonResult<Boolean> sendPushToAdmin(@Valid @RequestBody AppPushSendReqDTO reqDTO);
+
+    @PostMapping(PREFIX + "/send-to-all-admins")
+    @Operation(summary = "发送推送给全体 Admin 用户（如公告、新闻）")
+    CommonResult<Integer> sendPushToAllAdmins(@Valid @RequestBody AppPushSendToAllReqDTO reqDTO);
 
 }

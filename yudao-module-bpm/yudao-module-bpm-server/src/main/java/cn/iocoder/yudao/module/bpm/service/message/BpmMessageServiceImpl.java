@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.bpm.service.message.dto.BpmMessageSendWhenTaskTim
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.push.AppPushApi;
+import cn.iocoder.yudao.module.system.api.push.NotifyTemplatePushCategoryResolver;
+import cn.iocoder.yudao.module.system.api.push.PushCategoryConstants;
 import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.SmsSendApi;
 import jakarta.annotation.Resource;
@@ -144,6 +146,8 @@ public class BpmMessageServiceImpl implements BpmMessageService {
             pushReq.setTitle(title);
             pushReq.setBody(body);
             pushReq.setData(data);
+            String category = NotifyTemplatePushCategoryResolver.getCategoryByTemplateCode(templateCode);
+            pushReq.setCategory(category != null ? category : PushCategoryConstants.APPROVAL);
             appPushApi.sendPushToAdmin(pushReq).checkError();
         } catch (Exception e) {
             log.debug("[sendAppPush][userId={}] App 推送跳过或失败", userId, e);

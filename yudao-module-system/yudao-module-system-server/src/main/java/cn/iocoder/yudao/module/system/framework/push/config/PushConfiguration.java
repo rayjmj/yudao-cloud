@@ -9,6 +9,6 @@ import org.springframework.context.annotation.Configuration;
  * @author Itabashi
  */
 @Configuration
-@EnableConfigurationProperties(PushAliyunProperties.class)
+@EnableConfigurationProperties({PushAliyunProperties.class, PushHuaweiProperties.class})
 public class PushConfiguration {
 }

@@ -23,4 +23,10 @@ public interface PushTokenMapper extends BaseMapperX<PushTokenDO> {
                 .eq(PushTokenDO::getUserType, userType));
     }
 
+    default List<PushTokenDO> selectListByUserType(Integer userType) {
+        return selectList(new LambdaQueryWrapperX<PushTokenDO>()
+                .eq(PushTokenDO::getUserType, userType)
+                .select(PushTokenDO::getUserId));
+    }
+
 }

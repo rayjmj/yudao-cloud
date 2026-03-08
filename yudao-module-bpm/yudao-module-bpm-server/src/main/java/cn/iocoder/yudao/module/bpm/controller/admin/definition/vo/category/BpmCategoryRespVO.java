@@ -15,6 +15,9 @@ public class BpmCategoryRespVO {
     @Schema(description = "分类名", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
     private String name;
 
+    @Schema(description = "分类名多语言 JSON", example = "{\"zh\":\"考勤\",\"en\":\"Attendance\",\"ja\":\"勤怠\"}")
+    private String nameI18n;
+
     @Schema(description = "分类标志", requiredMode = Schema.RequiredMode.REQUIRED, example = "OA")
     private String code;
 

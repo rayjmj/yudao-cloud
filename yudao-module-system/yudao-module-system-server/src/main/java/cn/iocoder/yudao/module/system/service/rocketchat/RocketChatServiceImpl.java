@@ -30,6 +30,8 @@ import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatRecallPlace
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserDraftsMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatUserMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.rocketchat.RocketChatVoiceDurationMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.push.UserPushPreferencesMapper;
+import cn.iocoder.yudao.module.system.dal.dataobject.push.UserPushPreferencesDO;
 import cn.iocoder.yudao.module.system.framework.rocketchat.config.RocketChatProperties;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import jakarta.annotation.Resource;
@@ -120,6 +122,8 @@ public class RocketChatServiceImpl implements RocketChatService {
     @Resource
     private RocketChatVoiceDurationMapper rocketChatVoiceDurationMapper;
     @Resource
+    private UserPushPreferencesMapper userPushPreferencesMapper;
+    @Resource
     private AdminUserService adminUserService;
     @Resource(name = "rocketChatRestTemplate")
     private RestTemplate restTemplate;
@@ -143,7 +147,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                 userTokenCache.remove(cacheKey);
             }
             RocketChatUserDO mapping = rocketChatUserMapper.selectByUserIdAndUserType(yudaoUserId, userType);
-            String rcUsername = ensureRcUser(yudaoUserId, userType, baseUrl, mapping);
+            String rcUsername = ensureRcUser(yudaoUserId, userType, baseUrl, mapping, true);
             if (rcUsername == null) return null;
             // 用 RC 用户登录拿 Token（密码派生，不落库）
             String derivedPassword = deriveUserPassword(yudaoUserId);
@@ -158,6 +162,10 @@ public class RocketChatServiceImpl implements RocketChatService {
                 }
             }
             userTokenCache.put(cacheKey, new CachedUserToken(userLogin, System.currentTimeMillis()));
+            // getOrCreateToken 路径：新用户时复用已成功的 login token 同步推送偏好，避免 sync 内 login 失败
+            if (mapping == null) {
+                syncPushPreferenceForNewRcUser(yudaoUserId, userType, baseUrl, rcUsername, userLogin.authToken, userLogin.userId);
+            }
             RocketChatTokenRespVO vo = new RocketChatTokenRespVO();
             vo.setAuthToken(userLogin.authToken);
             vo.setUserId(userLogin.userId);
@@ -1026,8 +1034,10 @@ public class RocketChatServiceImpl implements RocketChatService {
 
     /**
      * 确保指定用户在 RC 中存在，返回 RC 用户名；不存在则自动创建。
+     *
+     * @param skipSync true 时由调用方（如 getOrCreateToken）在 login 成功后用已有 token 同步，避免 sync 内 login 失败
      */
-    private String ensureRcUser(Long yudaoUserId, Integer userType, String baseUrl, RocketChatUserDO existingMapping) {
+    private String ensureRcUser(Long yudaoUserId, Integer userType, String baseUrl, RocketChatUserDO existingMapping, boolean skipSync) {
         String rcUsername = RC_USERNAME_PREFIX + yudaoUserId;
         if (existingMapping != null) {
             return rcUsername;
@@ -1056,7 +1066,52 @@ public class RocketChatServiceImpl implements RocketChatService {
                 .rcUsername(rcUsername)
                 .build();
         rocketChatUserMapper.insert(newMapping);
+        if (!skipSync) {
+            // 新创建 RC 用户后，从 yudao 同步 IM 推送偏好到 RC（createDm/createGroup/invite 等路径无 token，需在此 login）
+            syncPushPreferenceForNewRcUser(yudaoUserId, userType, baseUrl, rcUsername);
+        }
         return rcUsername;
+    }
+
+    /**
+     * 新创建 RC 用户后，从 yudao 推送偏好表同步 IM 设置到 RC。
+     * 用户首次聊天时 ensureRcUser 会创建账号，此时需把之前保存的「关闭 IM 推送」等偏好同步过去。
+     *
+     * @param authToken 可选，getOrCreateToken 路径传入已成功的 token，避免重复 login
+     * @param rcUserId  可选，与 authToken 成对传入
+     */
+    private void syncPushPreferenceForNewRcUser(Long yudaoUserId, Integer userType, String baseUrl, String rcUsername) {
+        syncPushPreferenceForNewRcUser(yudaoUserId, userType, baseUrl, rcUsername, null, null);
+    }
+
+    private void syncPushPreferenceForNewRcUser(Long yudaoUserId, Integer userType, String baseUrl, String rcUsername,
+                                               String authToken, String rcUserId) {
+        try {
+            UserPushPreferencesDO prefs = userPushPreferencesMapper.selectByUserIdAndUserType(yudaoUserId, userType);
+            boolean imEnabled = (prefs == null || prefs.getIm() == null || prefs.getIm() == 1);
+            String token = authToken;
+            String uid = rcUserId;
+            if (StrUtil.isBlank(token) || StrUtil.isBlank(uid)) {
+                RcLoginResult userLogin = login(baseUrl, rcUsername, deriveUserPassword(yudaoUserId));
+                if (userLogin == null) return;
+                token = userLogin.authToken;
+                uid = userLogin.userId;
+            }
+            String pushValue = imEnabled ? "all" : "nothing";
+            String url = baseUrl + "/api/v1/users.setPreferences";
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("X-Auth-Token", token);
+            headers.set("X-User-Id", uid);
+            Map<String, Object> body = Map.of("data", Map.of("pushNotifications", pushValue));
+            HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            if (!resp.getStatusCode().is2xxSuccessful() || !Boolean.TRUE.equals(resp.getBody() != null ? resp.getBody().get("success") : null)) {
+                log.warn("[RocketChat] 新用户同步 pushNotifications 失败 userId={}, imEnabled={}", yudaoUserId, imEnabled);
+            }
+        } catch (Exception e) {
+            log.warn("[RocketChat] 新用户同步 pushNotifications 异常 userId={}", yudaoUserId, e);
+        }
     }
 
     /**
@@ -1065,7 +1120,7 @@ public class RocketChatServiceImpl implements RocketChatService {
      */
     private String ensureRcUser(Long yudaoUserId, Integer userType, String baseUrl) {
         RocketChatUserDO mapping = rocketChatUserMapper.selectByUserIdAndUserType(yudaoUserId, userType);
-        return ensureRcUser(yudaoUserId, userType, baseUrl, mapping);
+        return ensureRcUser(yudaoUserId, userType, baseUrl, mapping, false);
     }
 
     /**
@@ -1101,6 +1156,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                         .build();
                 rocketChatUserMapper.insert(newMapping);
             }
+            syncPushPreferenceForNewRcUser(yudaoUserId, userType, baseUrl, rcUsername);
             return login(baseUrl, rcUsername, derivedPassword);
         }
 
@@ -1400,6 +1456,38 @@ public class RocketChatServiceImpl implements RocketChatService {
             update.setMyNickname(myNickname);
             rocketChatGroupUserSettingsMapper.updateById(update);
         }
+        // 同步免打扰到 Rocket.Chat，实现「免打扰就不推」（RC 发推送前会按订阅的 disableNotifications 过滤）
+        syncMuteToRocketChat(yudaoUserId, userType, roomId, Boolean.TRUE.equals(req.getMute()));
+    }
+
+    /**
+     * 将用户在该房间的免打扰设置同步到 Rocket.Chat，使 RC Push Gateway 发推送时能按房间过滤。
+     * 调用 RC rooms.saveNotification（若 RC 版本支持），失败时仅打日志，不影响 yudao 库已保存的设置。
+     */
+    private void syncMuteToRocketChat(Long yudaoUserId, Integer userType, String roomId, boolean mute) {
+        if (!checkConfig() || StrUtil.isBlank(roomId)) return;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return;
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = baseUrl + "/api/v1/rooms.saveNotification";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        Map<String, Object> body = new HashMap<>();
+        body.put("roomId", roomId);
+        body.put("disableNotifications", mute);
+        try {
+            HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            if (!resp.getStatusCode().is2xxSuccessful() || !Boolean.TRUE.equals(resp.getBody() != null ? resp.getBody().get("success") : null)) {
+                log.debug("[RocketChat] rooms.saveNotification 未生效或 RC 不支持 roomId={}, mute={}, resp={}", roomId, mute, resp.getBody());
+            }
+        } catch (HttpClientErrorException.NotFound e) {
+            log.debug("[RocketChat] rooms.saveNotification 接口不存在（部分 RC 版本），免打扰仅生效于 yudao 侧 roomId={}", roomId);
+        } catch (Exception e) {
+            log.warn("[RocketChat] rooms.saveNotification 异常 roomId={}, mute={}", roomId, mute, e);
+        }
     }
 
     @Override
@@ -1689,6 +1777,34 @@ public class RocketChatServiceImpl implements RocketChatService {
                     .placeholders(json)
                     .build();
             rocketChatRecallPlaceholdersMapper.insert(insert);
+        }
+    }
+
+    @Override
+    public void setPushNotificationsPreference(Long yudaoUserId, Integer userType, boolean enabled) {
+        if (!checkConfig()) return;
+        // 仅当用户已有 RC 账号时同步，不因改设置而提前创建 RC 账号（公司场景：RC 账号在首次聊天时自动创建）
+        RocketChatUserDO mapping = rocketChatUserMapper.selectByUserIdAndUserType(yudaoUserId, userType);
+        if (mapping == null) return;
+        RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);
+        if (tokenVo == null) return;
+        String baseUrl = tokenVo.getServerUrl().replaceAll("/$", "");
+        String url = baseUrl + "/api/v1/users.setPreferences";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Auth-Token", tokenVo.getAuthToken());
+        headers.set("X-User-Id", tokenVo.getUserId());
+        String pushValue = enabled ? "all" : "nothing";
+        Map<String, Object> body = Map.of("data", Map.of("pushNotifications", pushValue));
+        try {
+            HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
+            ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            if (!resp.getStatusCode().is2xxSuccessful() || !Boolean.TRUE.equals(resp.getBody() != null ? resp.getBody().get("success") : null)) {
+                log.warn("[RocketChat] users.setPreferences pushNotifications 失败 userId={}, enabled={}, resp={}",
+                        yudaoUserId, enabled, resp.getBody());
+            }
+        } catch (Exception e) {
+            log.warn("[RocketChat] users.setPreferences pushNotifications 异常 userId={}, enabled={}", yudaoUserId, enabled, e);
         }
     }
 }
