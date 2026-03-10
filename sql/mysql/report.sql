@@ -164,39 +164,39 @@ VALUES ('汇报催报 Job', 2, 'reportRemindJob', '', '0 0/30 * * * ?',
 
 -- 二级目录：汇报管理（parent_id=1185，与流程管理/审批中心平级）
 -- 使用 ON DUPLICATE KEY UPDATE 避免重复执行脚本时报主键冲突
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2930, '汇报管理', '', 1, 30, 1185, 'report', 'ep:document', NULL, NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2930, '汇报管理', '', 1, 30, 1185, 'report', 'ep:document', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.reportManager', '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `path` = VALUES(`path`), `icon` = VALUES(`icon`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2931, '汇报模板', '', 2, 1, 2930, 'template', 'ep:tickets', 'bpm/report/template/index', 'BpmReportTemplate', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2931, '汇报模板', '', 2, 1, 2930, 'template', 'ep:tickets', 'bpm/report/template/index', 'BpmReportTemplate', 0, b'1', b'1', b'1', 'sys.menu.reportTemplate', '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `path` = VALUES(`path`), `icon` = VALUES(`icon`), `component` = VALUES(`component`), `component_name` = VALUES(`component_name`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2932, '模板查询', 'bpm:report-template:query', 3, 1, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2932, '模板查询', 'bpm:report-template:query', 3, 1, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2933, '模板创建', 'bpm:report-template:create', 3, 2, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2933, '模板创建', 'bpm:report-template:create', 3, 2, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2934, '模板更新', 'bpm:report-template:update', 3, 3, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2934, '模板更新', 'bpm:report-template:update', 3, 3, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2935, '模板删除', 'bpm:report-template:delete', 3, 4, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2935, '模板删除', 'bpm:report-template:delete', 3, 4, 2931, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2936, '汇报列表', '', 2, 2, 2930, 'list', 'ep:list', 'bpm/report/index', 'BpmReport', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2936, '汇报列表', '', 2, 2, 2930, 'list', 'ep:list', 'bpm/report/index', 'BpmReport', 0, b'1', b'1', b'1', 'sys.menu.reportList', '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `path` = VALUES(`path`), `icon` = VALUES(`icon`), `component` = VALUES(`component`), `component_name` = VALUES(`component_name`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2937, '汇报查询', 'bpm:report:query', 3, 1, 2936, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2937, '汇报查询', 'bpm:report:query', 3, 1, 2936, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2938, '汇报统计', '', 2, 3, 2930, 'statistics', 'ep:data-analysis', 'bpm/report/statistics/index', 'BpmReportStatistics', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2938, '汇报统计', '', 2, 3, 2930, 'statistics', 'ep:data-analysis', 'bpm/report/statistics/index', 'BpmReportStatistics', 0, b'1', b'1', b'1', 'sys.menu.reportStatistics', '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `path` = VALUES(`path`), `icon` = VALUES(`icon`), `component` = VALUES(`component`), `component_name` = VALUES(`component_name`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2939, '统计查询', 'bpm:report:query', 3, 1, 2938, '', '', '', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0')
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES (2939, '统计查询', 'bpm:report:query', 3, 1, 2938, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `permission` = VALUES(`permission`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);

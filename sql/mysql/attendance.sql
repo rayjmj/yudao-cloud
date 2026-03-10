@@ -434,90 +434,90 @@ DELETE FROM `system_menu` WHERE `name` = '考勤管理';
 DELETE FROM `system_menu` WHERE `name` = 'HR系统' AND `path` = '/hr';
 
 -- 一级菜单：HR系统
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('HR系统', '', 1, 55, 0, '/hr', 'ep:avatar', NULL, NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('HR系统', '', 1, 55, 0, '/hr', 'ep:avatar', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.hrRoot', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @hr_menu_id = LAST_INSERT_ID();
 
 -- 二级菜单：考勤管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤管理', '', 1, 1, @hr_menu_id, 'attendance', 'ep:clock', NULL, NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤管理', '', 1, 1, @hr_menu_id, 'attendance', 'ep:clock', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.attendance', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @attendance_menu_id = LAST_INSERT_ID();
 
 -- 1. 考勤组管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤组管理', '', 2, 1, @attendance_menu_id, 'group', 'ep:user', 'attendance/group/index', 'AttendanceGroup', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤组管理', '', 2, 1, @attendance_menu_id, 'group', 'ep:user', 'attendance/group/index', 'AttendanceGroup', 0, b'1', b'1', b'1', 'sys.menu.attendanceGroup', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @group_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤组查询', 'attendance:group:query',  3, 1, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤组创建', 'attendance:group:create', 3, 2, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤组更新', 'attendance:group:update', 3, 3, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤组删除', 'attendance:group:delete', 3, 4, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤组查询', 'attendance:group:query',  3, 1, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤组创建', 'attendance:group:create', 3, 2, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤组更新', 'attendance:group:update', 3, 3, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤组删除', 'attendance:group:delete', 3, 4, @group_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 2. 排班管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('排班管理', '', 2, 2, @attendance_menu_id, 'schedule', 'ep:calendar', 'attendance/schedule/index', 'AttendanceSchedule', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('排班管理', '', 2, 2, @attendance_menu_id, 'schedule', 'ep:calendar', 'attendance/schedule/index', 'AttendanceSchedule', 0, b'1', b'1', b'1', 'sys.menu.attendanceSchedule', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @schedule_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('排班查询', 'attendance:schedule:query',  3, 1, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('排班创建', 'attendance:schedule:create', 3, 2, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('排班删除', 'attendance:schedule:delete', 3, 3, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('排班查询', 'attendance:schedule:query',  3, 1, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('排班创建', 'attendance:schedule:create', 3, 2, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('排班删除', 'attendance:schedule:delete', 3, 3, @schedule_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 3. 打卡记录
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('打卡记录', '', 2, 3, @attendance_menu_id, 'record', 'ep:location', 'attendance/record/index', 'AttendanceRecord', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('打卡记录', '', 2, 3, @attendance_menu_id, 'record', 'ep:location', 'attendance/record/index', 'AttendanceRecord', 0, b'1', b'1', b'1', 'sys.menu.attendanceRecord', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @record_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('打卡记录查询', 'attendance:record:query',  3, 1, @record_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('打卡记录导出', 'attendance:record:export', 3, 2, @record_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('打卡记录查询', 'attendance:record:query',  3, 1, @record_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('打卡记录导出', 'attendance:record:export', 3, 2, @record_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 4. 考勤汇总
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤汇总', '', 2, 4, @attendance_menu_id, 'daily', 'ep:document', 'attendance/daily/index', 'AttendanceDaily', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤汇总', '', 2, 4, @attendance_menu_id, 'daily', 'ep:document', 'attendance/daily/index', 'AttendanceDaily', 0, b'1', b'1', b'1', 'sys.menu.attendanceDaily', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @daily_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤汇总查询', 'attendance:daily:query',  3, 1, @daily_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤汇总更新', 'attendance:daily:update', 3, 2, @daily_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤汇总查询', 'attendance:daily:query',  3, 1, @daily_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤汇总更新', 'attendance:daily:update', 3, 2, @daily_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 5. 考勤报表
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤报表', '', 2, 5, @attendance_menu_id, 'report', 'ep:data-analysis', 'attendance/report/index', 'AttendanceReport', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤报表', '', 2, 5, @attendance_menu_id, 'report', 'ep:data-analysis', 'attendance/report/index', 'AttendanceReport', 0, b'1', b'1', b'1', 'sys.menu.attendanceReport', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @report_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤报表查询', 'attendance:report:query',  3, 1, @report_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤报表导出', 'attendance:report:export', 3, 2, @report_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤报表查询', 'attendance:report:query',  3, 1, @report_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤报表导出', 'attendance:report:export', 3, 2, @report_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 6. 考勤设置（补卡统一由流程审批管理：工作流-我的流程/发起流程/待办任务，不再单独提供补卡管理菜单）
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤设置', '', 2, 6, @attendance_menu_id, 'setting', 'ep:setting', 'attendance/setting/index', 'AttendanceSetting', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤设置', '', 2, 6, @attendance_menu_id, 'setting', 'ep:setting', 'attendance/setting/index', 'AttendanceSetting', 0, b'1', b'1', b'1', 'sys.menu.attendanceSetting', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @setting_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('班次查询', 'attendance:shift:query',     3, 1, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('班次创建', 'attendance:shift:create',    3, 2, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('班次更新', 'attendance:shift:update',    3, 3, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('班次删除', 'attendance:shift:delete',    3, 4, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('打卡地点查询', 'attendance:location:query',  3, 5, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('打卡地点创建', 'attendance:location:create', 3, 6, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('打卡地点更新', 'attendance:location:update', 3, 7, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('打卡地点删除', 'attendance:location:delete', 3, 8, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('防作弊查询', 'attendance:anti-cheat:query',  3, 9,  @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('防作弊更新', 'attendance:anti-cheat:update', 3, 10, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('班次查询', 'attendance:shift:query',     3, 1, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('班次创建', 'attendance:shift:create',    3, 2, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('班次更新', 'attendance:shift:update',    3, 3, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('班次删除', 'attendance:shift:delete',    3, 4, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('打卡地点查询', 'attendance:location:query',  3, 5, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('打卡地点创建', 'attendance:location:create', 3, 6, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('打卡地点更新', 'attendance:location:update', 3, 7, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('打卡地点删除', 'attendance:location:delete', 3, 8, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('防作弊查询', 'attendance:anti-cheat:query',  3, 9,  @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('防作弊更新', 'attendance:anti-cheat:update', 3, 10, @setting_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 7. 考勤机管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤机管理', '', 2, 7, @attendance_menu_id, 'machine', 'ep:monitor', 'attendance/machine/index', 'AttendanceMachine', 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤机管理', '', 2, 7, @attendance_menu_id, 'machine', 'ep:monitor', 'attendance/machine/index', 'AttendanceMachine', 0, b'1', b'1', b'1', 'sys.menu.attendanceMachine', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @machine_menu_id = LAST_INSERT_ID();
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('考勤机查询', 'attendance:machine:query',  3, 1, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤机创建', 'attendance:machine:create', 3, 2, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤机更新', 'attendance:machine:update', 3, 3, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'),
-       ('考勤机删除', 'attendance:machine:delete', 3, 4, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('考勤机查询', 'attendance:machine:query',  3, 1, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤机创建', 'attendance:machine:create', 3, 2, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤机更新', 'attendance:machine:update', 3, 3, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0'),
+       ('考勤机删除', 'attendance:machine:delete', 3, 4, @machine_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- -------------------------------------------
 -- 流程管理下：一键初始化考勤流程（前端页 bpm/initAttendance/index）
 -- -------------------------------------------
 SET @bpm_manager_id = (SELECT id FROM system_menu WHERE name = '流程管理' AND deleted = b'0' LIMIT 1);
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('初始化考勤流程', 'bpm:init-attendance:page', 2, 100, @bpm_manager_id, 'init-attendance', 'ep:magic-stick', 'bpm/initAttendance/index', 'BpmInitAttendance', 0, b'1', b'0', b'1', 'admin', NOW(), 'admin', NOW(), b'0');
+INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('初始化考勤流程', 'bpm:init-attendance:page', 2, 100, @bpm_manager_id, 'init-attendance', 'ep:magic-stick', 'bpm/initAttendance/index', 'BpmInitAttendance', 0, b'1', b'0', b'1', 'sys.menu.initAttendance', 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- =============================================
 -- 定时任务注册（先清理旧数据再插入）

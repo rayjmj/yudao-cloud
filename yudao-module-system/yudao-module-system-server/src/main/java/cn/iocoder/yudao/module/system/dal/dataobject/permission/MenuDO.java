@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.system.enums.permission.MenuTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -36,6 +37,11 @@ public class MenuDO extends BaseDO {
      * 菜单名称
      */
     private String name;
+    /**
+     * 多语言 key，例如 sys.menu.user
+     */
+    @TableField("i18n_key")
+    private String i18nKey;
     /**
      * 权限标识
      *

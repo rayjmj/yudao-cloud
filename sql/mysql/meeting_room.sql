@@ -81,35 +81,35 @@ SET @bpm_parent_id = (SELECT COALESCE(
 ));
 
 -- 3.2 会议室（二级目录菜单，挂在工作流程下）
-INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted)
-VALUES ('会议室', '', 1, 15, @bpm_parent_id, 'meeting', 'ep:calendar', '', 0, NOW(), NOW(), '1', '1', 0);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted)
+VALUES ('会议室', '', 1, 15, @bpm_parent_id, 'meeting', 'ep:calendar', '', NULL, 0, b'1', b'1', b'1', 'sys.menu.meeting', '1', NOW(), '1', NOW(), 0);
 
 -- 3.3 获取会议室二级菜单 ID
 SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @bpm_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
 
 -- 3.4 会议室管理（挂载到会议室二级菜单下）
 -- component 必须与前端 views 路径一致：views/hr/meeting/room/index.vue -> hr/meeting/room/index
-INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted)
-VALUES ('会议室管理', 'hr:meeting-room:query', 2, 10, @meeting_parent_id, 'meeting-room', 'ep:office-building', 'hr/meeting/room/index', 0, NOW(), NOW(), '1', '1', 0);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted)
+VALUES ('会议室管理', 'hr:meeting-room:query', 2, 10, @meeting_parent_id, 'meeting-room', 'ep:office-building', 'hr/meeting/room/index', NULL, 0, b'1', b'1', b'1', 'sys.menu.meetingRoom', '1', NOW(), '1', NOW(), 0);
 
 -- 3.5 会议室管理 - 按钮权限
 SET @meeting_room_menu_id = (SELECT id FROM system_menu WHERE path = 'meeting-room' AND parent_id = @meeting_parent_id AND deleted = 0 LIMIT 1);
-INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted) VALUES
-('会议室查询', 'hr:meeting-room:query', 3, 1, @meeting_room_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0),
-('会议室新增', 'hr:meeting-room:create', 3, 2, @meeting_room_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0),
-('会议室修改', 'hr:meeting-room:update', 3, 3, @meeting_room_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0),
-('会议室删除', 'hr:meeting-room:delete', 3, 4, @meeting_room_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted) VALUES
+('会议室查询', 'hr:meeting-room:query', 3, 1, @meeting_room_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0),
+('会议室新增', 'hr:meeting-room:create', 3, 2, @meeting_room_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0),
+('会议室修改', 'hr:meeting-room:update', 3, 3, @meeting_room_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0),
+('会议室删除', 'hr:meeting-room:delete', 3, 4, @meeting_room_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0);
 
 -- 3.6 会议室预订（合并：预订会议 + 预约记录，Tab「会议室」「我的预约」，挂载到会议室二级菜单下）
 -- component 必须与前端 views 路径一致：views/hr/meeting/booking/index.vue -> hr/meeting/booking/index
-INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted)
-VALUES ('会议室预订', 'hr:meeting-booking:query', 2, 20, @meeting_parent_id, 'booking', 'ep:calendar', 'hr/meeting/booking/index', 0, NOW(), NOW(), '1', '1', 0);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted)
+VALUES ('会议室预订', 'hr:meeting-booking:query', 2, 20, @meeting_parent_id, 'booking', 'ep:calendar', 'hr/meeting/booking/index', NULL, 0, b'1', b'1', b'1', 'sys.menu.meetingBooking', '1', NOW(), '1', NOW(), 0);
 
 -- 3.7 会议室预订 - 按钮权限
 SET @meeting_booking_menu_id = (SELECT id FROM system_menu WHERE path = 'booking' AND parent_id = @meeting_parent_id AND deleted = 0 LIMIT 1);
-INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, status, create_time, update_time, creator, updater, deleted) VALUES
-('预约查询', 'hr:meeting-booking:query', 3, 1, @meeting_booking_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0),
-('预约取消', 'hr:meeting-booking:cancel', 3, 2, @meeting_booking_menu_id, '', '', '', 0, NOW(), NOW(), '1', '1', 0);
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted) VALUES
+('预约查询', 'hr:meeting-booking:query', 3, 1, @meeting_booking_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0),
+('预约取消', 'hr:meeting-booking:cancel', 3, 2, @meeting_booking_menu_id, '', '', '', NULL, 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), 0);
 
 -- =============================================
 -- 4. 定时任务注册（会议开始前提醒）
