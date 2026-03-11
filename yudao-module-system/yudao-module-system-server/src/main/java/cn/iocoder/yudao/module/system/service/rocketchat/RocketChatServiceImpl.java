@@ -240,18 +240,47 @@ public class RocketChatServiceImpl implements RocketChatService {
             String rid = (String) sub.get("rid");
             String t = (String) sub.get("t");
             if (StrUtil.isBlank(rid)) continue;
-            if (sub.get("lastMessage") != null) continue;
 
+            // 1）优先使用本地 lastMessage 缓存：当客户端发送消息后通过 /notify-message-sent 上报，
+            // 会把最新一条消息写入 lastMessageCache。这里若缓存仍在有效期内，则和 RC 返回的 lastMessage.ts 比较，
+            // 仅当缓存更新（ts 更大或原来没有 ts）时才覆盖，确保最新一条消息能立刻反映到会话列表预览。
             CachedLastMessage cached = lastMessageCache.get(rid);
             if (cached != null) {
                 long ageMs = System.currentTimeMillis() - cached.cachedAt;
                 if (ageMs < LAST_MSG_CACHE_MINUTES * 60 * 1000L) {
-                    sub.put("lastMessage", cached.data);
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> cachedLm = cached.data;
+                    Object cachedTs = cachedLm != null ? cachedLm.get("ts") : null;
+                    Object existingLmObj = sub.get("lastMessage");
+                    Object existingTs = null;
+                    if (existingLmObj instanceof Map) {
+                        existingTs = ((Map<?, ?>) existingLmObj).get("ts");
+                    }
+                    boolean shouldOverride;
+                    if (cachedTs == null) {
+                        // 没有时间戳时，如果原来也没有 ts，则用缓存覆盖；否则保留原值
+                        shouldOverride = existingTs == null;
+                    } else if (existingTs == null) {
+                        shouldOverride = true;
+                    } else {
+                        String cachedStr = String.valueOf(cachedTs);
+                        String existingStr = String.valueOf(existingTs);
+                        shouldOverride = cachedStr.compareTo(existingStr) > 0;
+                    }
+                    if (shouldOverride) {
+                        sub.put("lastMessage", cachedLm);
+                    }
+                    // 无论是否覆盖，都不再将该房间加入补齐队列
                     continue;
                 }
+                // 过期缓存直接丢弃，后续走 RC history 补齐
                 lastMessageCache.remove(rid);
             }
-            toEnrich.add(sub);
+
+            // 2）没有可用缓存时，且 lastMessage 为空，才加入补齐队列，通过 history 接口补上一条
+            if (sub.get("lastMessage") == null) {
+                toEnrich.add(sub);
+            }
         }
 
         toEnrich.sort((a, b) -> {
