@@ -41,6 +41,7 @@ public interface AuthConvert {
     }
 
     @Mapping(source = "i18nKey", target = "i18nKey")
+    @Mapping(target = "children", ignore = true)
     AuthPermissionInfoRespVO.MenuVO convertTreeNode(MenuDO menu);
 
     /**
@@ -81,8 +82,10 @@ public interface AuthConvert {
         return filterList(treeNodeMap.values(), node -> ID_ROOT.equals(node.getParentId()));
     }
 
+    @Mapping(source = "reqVO.type", target = "socialType")
     SocialUserBindReqDTO convert(Long userId, Integer userType, AuthSocialLoginReqVO reqVO);
 
+    @Mapping(target = "createIp", ignore = true)
     SmsCodeSendReqDTO convert(AuthSmsSendReqVO reqVO);
 
     SmsCodeUseReqDTO convert(AuthSmsLoginReqVO reqVO, Integer scene, String usedIp);

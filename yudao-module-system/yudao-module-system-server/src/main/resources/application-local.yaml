@@ -197,9 +197,14 @@ yudao:
     admin-username: 'raycheung'
     admin-password: '@Jimeijing0219'
     user-password-secret: 'yudao-rc-secret'
+  livekit: # LiveKit 音视频（与 livekit-docker-compose 中 LIVEKIT_KEYS 一致）
+    enabled: true
+    server-url: 'ws://localhost:7880'
+    api-key: 'devkey'
+    api-secret: '4a1a0c9f7d2e4f88b1c3e2d5f7a9c4e0'
   dataease: # DataEase 集成（本地联调）
     enabled: true
-    base-url: 'http://10.0.2.2:9080'          # Web 端口
+    base-url: 'http://localhost:9080'          # Web 端口
     api-base-url: 'http://localhost:9080'       # 后端在 Docker 内时改为 host.docker.internal:9080
     # api-base-host: 'localhost'                # APISIX 按 Host 路由时设置
     # api-context-path: '/dataease'             # DataEase 配置了 DE_CONTEXT_PATH 时设置

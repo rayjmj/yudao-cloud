@@ -9,6 +9,8 @@ import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingS
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.meeting.MeetingBookingMapper;
 import cn.iocoder.yudao.module.infra.service.meeting.MeetingRoomService;
+import cn.iocoder.yudao.module.system.api.meeting.MeetingApi;
+import cn.iocoder.yudao.module.system.api.meeting.dto.MeetingCreateReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
@@ -45,6 +47,8 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
     private MeetingRoomService meetingRoomService;
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private MeetingApi meetingApi;
 
     @Override
     public Long createBooking(MeetingBookingSaveReqVO createReqVO, Long bookerId) {
@@ -67,7 +71,28 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
         }
         
         meetingBookingMapper.insert(booking);
-        
+
+        // 同步创建线上会议（勾选 syncCreateOnline 时）
+        if (Boolean.TRUE.equals(createReqVO.getSyncCreateOnline())) {
+            try {
+                MeetingCreateReqDTO meetingReq = new MeetingCreateReqDTO();
+                meetingReq.setTitle(createReqVO.getTitle());
+                meetingReq.setStartTime(createReqVO.getStartTime());
+                meetingReq.setEndTime(createReqVO.getEndTime());
+                meetingReq.setParticipants(null); // 仅组织者，不选参会人
+                meetingReq.setExtra("{\"meetingBookingId\":" + booking.getId() + "}");
+                Long meetingId = meetingApi.createMeeting(meetingReq, bookerId).getCheckedData();
+                MeetingBookingDO update = new MeetingBookingDO();
+                update.setId(booking.getId());
+                update.setMeetingId(meetingId);
+                meetingBookingMapper.updateById(update);
+                booking.setMeetingId(meetingId);
+                log.info("[MeetingBooking] sync created online meeting id={} for booking id={}", meetingId, booking.getId());
+            } catch (Exception e) {
+                log.warn("[MeetingBooking] sync create online meeting failed for booking id={}", booking.getId(), e);
+            }
+        }
+
         // 保存后立即查询验证
         MeetingBookingDO saved = meetingBookingMapper.selectById(booking.getId());
         log.info("【会议预约创建-Service】保存后查询 DB: id={}, startTime={}, endTime={}", 

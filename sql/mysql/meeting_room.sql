@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS `meeting_booking` (
   `repeat_end_date` date DEFAULT NULL COMMENT '重复结束日期',
   `status` tinyint NOT NULL DEFAULT 1 COMMENT '状态（0=已取消 1=已预约 2=已签到 3=已结束）',
   `remark` varchar(512) DEFAULT NULL COMMENT '备注',
+  `meeting_id` bigint NULL COMMENT '关联的线上会议ID（system_meeting.id）',
   `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
   `creator` varchar(64) DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -64,8 +65,13 @@ CREATE TABLE IF NOT EXISTS `meeting_booking` (
   KEY `idx_room_id` (`room_id`),
   KEY `idx_booker_id` (`booker_id`),
   KEY `idx_start_time` (`start_time`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_meeting_booking_meeting_id` (`meeting_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会议室预约记录';
+
+-- 若 meeting_booking 表已存在，补充 meeting_id 字段（线下会议室打通）
+-- ALTER TABLE `meeting_booking` ADD COLUMN `meeting_id` bigint NULL COMMENT '关联的线上会议ID（system_meeting.id）' AFTER `remark`;
+-- ALTER TABLE `meeting_booking` ADD KEY `idx_meeting_booking_meeting_id` (`meeting_id`);
 
 -- ----------------------------
 -- 3. 菜单 SQL（挂载于工作流程一级菜单下）

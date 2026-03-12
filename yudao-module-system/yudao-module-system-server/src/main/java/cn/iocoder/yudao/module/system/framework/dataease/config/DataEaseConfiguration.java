@@ -35,14 +35,20 @@ public class DataEaseConfiguration {
         return restTemplateBuilder.build();
     }
 
+    /** DataEase 请求超时（毫秒），避免 DataEase 不可达时后端无限挂起导致前端 30s 超时 */
+    private static final int CONNECT_TIMEOUT_MS = 8000;
+    private static final int READ_TIMEOUT_MS = 15000;
+
     /**
      * DataEase 专用 RestTemplate。使用 BufferingClientHttpRequestFactory 确保发送 Content-Length
      * 而非 Transfer-Encoding: chunked，避免 APISIX/openresty 返回 400 Bad Request。
-     * 同时设置简单 User-Agent，与 Python 脚本行为一致。
+     * 同时设置连接/读取超时，DataEase 不可达时快速失败并返回明确错误（而非前端 30s 超时）。
      */
     @Bean
     public RestTemplate dataEaseRestTemplate() {
         SimpleClientHttpRequestFactory simple = new SimpleClientHttpRequestFactory();
+        simple.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        simple.setReadTimeout(READ_TIMEOUT_MS);
         simple.setBufferRequestBody(true);
         BufferingClientHttpRequestFactory buffering = new BufferingClientHttpRequestFactory(simple);
         RestTemplate rest = new RestTemplate(buffering);

@@ -185,4 +185,34 @@ public interface ErrorCodeConstants {
     // ========== DataEase 1-002-032-000 ==========
     ErrorCode DATAEASE_EMBED_NOT_CONFIGURED = new ErrorCode(1_002_032_000, "DataEase 嵌入式未配置");
     ErrorCode DATAEASE_EMBED_FORBIDDEN = new ErrorCode(1_002_032_001, "无权限访问该 DataEase 大屏，请确认菜单授权");
+
+    // ========== LiveKit 1-002-033-000 ==========
+    ErrorCode LIVEKIT_DISABLED = new ErrorCode(1_002_033_000, "实时音视频服务未启用");
+    ErrorCode LIVEKIT_NOT_CONFIGURED = new ErrorCode(1_002_033_001, "实时音视频服务未配置密钥");
+    ErrorCode LIVEKIT_TOKEN_GENERATE_FAIL = new ErrorCode(1_002_033_002, "生成访问凭证失败：{}");
+    ErrorCode LIVEKIT_ROOM_NAME_INVALID = new ErrorCode(1_002_033_003, "房间名格式不合法");
+    ErrorCode LIVEKIT_IDENTITY_INVALID = new ErrorCode(1_002_033_004, "身份标识格式不合法");
+    ErrorCode LIVEKIT_ROOM_API_FAIL = new ErrorCode(1_002_033_005, "房间管理操作失败：{}");
+
+    // ========== IM 通话 1-002-034-000 ==========
+    ErrorCode IM_CALL_NOT_EXISTS = new ErrorCode(1_002_034_000, "通话不存在或已结束");
+    ErrorCode IM_CALL_NOT_CALLEE = new ErrorCode(1_002_034_001, "只能接听或拒绝属于自己的来电");
+    ErrorCode IM_CALL_CONVERSATION_ID_BLANK = new ErrorCode(1_002_034_002, "会话ID不能为空");
+    ErrorCode IM_CALL_TARGET_USER_INVALID = new ErrorCode(1_002_034_003, "被叫用户不能为自己");
+
+    // ========== 在线会议 1-002-035-000 ==========
+    ErrorCode MEETING_NOT_EXISTS = new ErrorCode(1_002_035_000, "会议不存在");
+    ErrorCode MEETING_NOT_PARTICIPANT = new ErrorCode(1_002_035_001, "您不是该会议的参与者");
+    ErrorCode MEETING_ALREADY_CANCELLED = new ErrorCode(1_002_035_002, "会议已取消");
+    ErrorCode MEETING_ALREADY_ENDED = new ErrorCode(1_002_035_003, "会议已结束");
+    ErrorCode MEETING_CANNOT_JOIN = new ErrorCode(1_002_035_004, "会议当前不可加入");
+    ErrorCode MEETING_NOT_ORGANIZER = new ErrorCode(1_002_035_005, "仅组织者可执行此操作");
+    ErrorCode MEETING_TRANSCRIPTION_NOT_EXISTS = new ErrorCode(1_002_035_006, "转写记录不存在");
+    ErrorCode MEETING_SUMMARY_NOT_EXISTS = new ErrorCode(1_002_035_007, "会议纪要不存在");
+    ErrorCode MEETING_SUMMARY_GENERATING = new ErrorCode(1_002_035_008, "会议纪要正在生成中");
+    ErrorCode MEETING_RECORDING_EGRESS_FAIL = new ErrorCode(1_002_035_009, "录制操作失败：{}");
+
+    // ========== 群聊通话 1-002-036-000 ==========
+    ErrorCode GROUP_CALL_NOT_EXISTS = new ErrorCode(1_002_036_000, "群通话不存在");
+    ErrorCode GROUP_CALL_ALREADY_ENDED = new ErrorCode(1_002_036_001, "群通话已结束");
 }

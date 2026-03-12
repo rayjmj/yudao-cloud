@@ -42,6 +42,8 @@ public class MeetingBookingDO extends BaseDO {
     private Integer status;
     /** 备注 */
     private String remark;
+    /** 关联的线上会议ID（system_meeting.id），同步创建时写入 */
+    private Long meetingId;
 
     /** 有效预约状态：已预约、已签到 */
     public static final int STATUS_BOOKED = 1;

@@ -39,4 +39,6 @@ public class MeetingBookingSaveReqVO {
     private java.time.LocalDate repeatEndDate;
     @Schema(description = "备注")
     private String remark;
+    @Schema(description = "是否同步创建线上会议（勾选时创建 system_meeting 并关联）")
+    private Boolean syncCreateOnline;
 }

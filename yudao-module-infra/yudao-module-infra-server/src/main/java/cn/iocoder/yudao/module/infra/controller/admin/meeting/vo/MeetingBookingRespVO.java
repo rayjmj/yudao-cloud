@@ -39,6 +39,8 @@ public class MeetingBookingRespVO {
     private Integer status;
     @Schema(description = "备注")
     private String remark;
+    @Schema(description = "关联的线上会议ID")
+    private Long meetingId;
     @Schema(description = "创建时间")
     @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND, timezone = TIME_ZONE_DEFAULT)
     private LocalDateTime createTime;

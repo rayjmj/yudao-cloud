@@ -53,6 +53,7 @@ public class DataEaseSyncController {
     @PostMapping("/sys-variables")
     @Operation(summary = "同步系统变量。在 DataEase 创建 dept_id、data_scope、data_scope_dept_ids、user_id，供数据权限过滤使用")
     @PreAuthorize("@ss.hasPermission('system:dataease:sync')")
+    @SuppressWarnings("unchecked")
     public CommonResult<DataEaseSysVariablesSyncRespVO> syncSystemVariables() {
         Map<String, Object> raw = dataEaseSyncService.syncSystemVariables();
         DataEaseSysVariablesSyncRespVO vo = new DataEaseSysVariablesSyncRespVO();

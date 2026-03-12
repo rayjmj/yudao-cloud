@@ -28,6 +28,12 @@
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- 显式引入 swagger 2.2.36，覆盖 Spring AI 传递的 2.2.25，解决 requiredMode 编译错误 -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations-jakarta</artifactId>
+            <version>2.2.36</version>
+        </dependency>
 
         <!-- 参数校验 -->
         <dependency>

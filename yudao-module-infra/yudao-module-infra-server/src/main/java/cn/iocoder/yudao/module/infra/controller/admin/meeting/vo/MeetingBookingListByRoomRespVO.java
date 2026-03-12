@@ -29,4 +29,6 @@ public class MeetingBookingListByRoomRespVO {
     private LocalDateTime endTime;
     @Schema(description = "状态 0=已取消 1=已预约 2=已签到 3=已结束")
     private Integer status;
+    @Schema(description = "关联的线上会议ID（有则显示加入线上会议入口）")
+    private Long meetingId;
 }

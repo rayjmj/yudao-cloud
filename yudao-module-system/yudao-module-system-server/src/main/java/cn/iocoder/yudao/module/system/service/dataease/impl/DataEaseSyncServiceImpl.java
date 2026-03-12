@@ -148,6 +148,7 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
         boolean ok = enabled && baseUrlOk && authOk;
         boolean pingOk = false;
         Integer pingStatus = null;
+        String healthCheckError = null;
         if (ok) {
             String healthUrl = joinUrl(dataEaseProperties.getBaseUrl(), dataEaseProperties.getHealthPath());
             try {
@@ -158,7 +159,11 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
                 pingOk = pingResp.getStatusCode().is2xxSuccessful() || pingResp.getStatusCode().is3xxRedirection();
             } catch (Exception e) {
                 pingOk = false;
-                log.warn("[DataEaseSync] health check failed, url={}, msg={}", healthUrl, e.getMessage());
+                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                healthCheckError = (msg.contains("timeout") || msg.contains("Timeout") || msg.contains("timed out"))
+                        ? "连接 DataEase 超时，请确认 DataEase 已启动且 base-url 可访问：" + dataEaseProperties.getBaseUrl()
+                        : "连接 DataEase 失败：" + msg + "，请确认 DataEase 已启动且 base-url 正确";
+                log.warn("[DataEaseSync] health check failed, url={}, msg={}", healthUrl, msg);
             }
         }
         ok = ok && pingOk;
@@ -170,10 +175,12 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
         if (ok) {
             resp.setMessage("DataEase integration config is valid and health check passed.");
         } else {
-            String detail = !authOk && "native".equalsIgnoreCase(dataEaseProperties.getSyncMode())
+            String detail = healthCheckError != null
+                    ? healthCheckError
+                    : (!authOk && "native".equalsIgnoreCase(dataEaseProperties.getSyncMode())
                     ? "请配置 yudao.dataease.access-key 和 secret-key（在 DataEase 组织管理 → 系统 API 创建 API Key 获取）"
                     : String.format("enabled=%s, baseUrl=%s, authConfigured=%s, pingStatus=%s",
-                            enabled, baseUrlOk, authOk, pingStatus);
+                            enabled, baseUrlOk, authOk, pingStatus));
             resp.setMessage("Invalid DataEase config: " + detail);
         }
         return resp;
