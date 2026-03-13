@@ -36,10 +36,11 @@ public interface ImCallService {
     /**
      * 被叫拒绝通话
      *
-     * @param callId      通话ID
+     * @param callId       通话ID
      * @param calleeUserId 被叫用户ID
+     * @param reason       拒绝原因：busy=忙线中，declined=已拒绝；null 时默认 declined
      */
-    void rejectCall(Long callId, Long calleeUserId);
+    void rejectCall(Long callId, Long calleeUserId, String reason);
 
     /**
      * 任一方挂断通话
@@ -67,5 +68,13 @@ public interface ImCallService {
      * @return 通话记录列表（按时间倒序）
      */
     List<SystemImCallDO> getCallHistory(String conversationId, Long tenantId, Integer limit);
+
+    /**
+     * 处理来电超时：RINGING 超过指定秒数未接听 → MISSED，reject_reason=timeout，发送 call_rejected
+     *
+     * @param timeoutSeconds 超时秒数，默认 30
+     * @return 处理的通话数量
+     */
+    int processCallTimeout(int timeoutSeconds);
 }
 

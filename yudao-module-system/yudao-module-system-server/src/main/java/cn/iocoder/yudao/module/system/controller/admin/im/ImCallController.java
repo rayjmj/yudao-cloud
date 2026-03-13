@@ -100,9 +100,9 @@ public class ImCallController {
 
     @PostMapping("/reject")
     @Operation(summary = "拒绝通话")
-    public CommonResult<Boolean> reject(@Valid @RequestBody ImCallIdReqVO reqVO) {
+    public CommonResult<Boolean> reject(@Valid @RequestBody ImCallRejectReqVO reqVO) {
         Long userId = getLoginUserId();
-        imCallService.rejectCall(reqVO.getCallId(), userId);
+        imCallService.rejectCall(reqVO.getCallId(), userId, reqVO.getReason());
         return success(true);
     }
 

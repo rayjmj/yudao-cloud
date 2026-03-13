@@ -1,11 +1,16 @@
 package cn.iocoder.yudao.module.system.service.im;
 
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.system.dal.dataobject.im.SystemImCallDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.dal.mysql.im.SystemImCallMapper;
 import cn.iocoder.yudao.module.system.service.livekit.LiveKitTokenService;
+import cn.iocoder.yudao.module.system.service.rocketchat.RocketChatService;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,7 +19,9 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -42,6 +49,12 @@ public class ImCallServiceImpl implements ImCallService {
 
     @Resource
     private LiveKitTokenService liveKitTokenService;
+
+    @Resource
+    private RocketChatService rocketChatService;
+
+    @Resource
+    private AdminUserService adminUserService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -101,9 +114,13 @@ public class ImCallServiceImpl implements ImCallService {
         return call;
     }
 
+    private static final String REASON_BUSY = "busy";
+    private static final String REASON_DECLINED = "declined";
+    private static final String REASON_TIMEOUT = "timeout";
+
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void rejectCall(Long callId, Long calleeUserId) {
+    public void rejectCall(Long callId, Long calleeUserId, String reason) {
         Long tenantId = TenantContextHolder.getTenantId();
         SystemImCallDO call = imCallMapper.selectByIdAndTenantId(callId, tenantId);
         if (call == null) {
@@ -115,11 +132,74 @@ public class ImCallServiceImpl implements ImCallService {
         if (!"RINGING".equals(call.getStatus())) {
             return;
         }
-        call.setStatus("REJECTED");
+        String normalizedReason = normalizeRejectReason(reason);
+        call.setStatus("MISSED");
+        call.setRejectReason(normalizedReason);
         call.setEndTime(LocalDateTime.now());
         call.setDurationSeconds(0);
         imCallMapper.updateById(call);
-        log.info("[ImCall] rejectCall callId={} callee={}", callId, calleeUserId);
+        log.info("[ImCall] rejectCall callId={} callee={} reason={}", callId, calleeUserId, normalizedReason);
+
+        sendCallRejectedToRc(call, calleeUserId, normalizedReason);
+    }
+
+    private String normalizeRejectReason(String reason) {
+        if (StrUtil.isBlank(reason)) {
+            return REASON_DECLINED;
+        }
+        String r = reason.trim().toLowerCase();
+        return REASON_BUSY.equals(r) ? REASON_BUSY : REASON_DECLINED;
+    }
+
+    private void sendCallRejectedToRc(SystemImCallDO call, Long calleeUserId, String reason) {
+        if (StrUtil.isBlank(call.getConversationId())) {
+            return;
+        }
+        AdminUserDO callee = adminUserService.getUser(calleeUserId);
+        String calleeName = callee != null
+                ? StrUtil.blankToDefault(callee.getNickname(), callee.getUsername())
+                : "User" + calleeUserId;
+        Map<String, Object> extra = new HashMap<>();
+        extra.put("callId", call.getId());
+        extra.put("reason", reason);
+        extra.put("calleeId", calleeUserId);
+        extra.put("calleeName", calleeName);
+        boolean sent = rocketChatService.sendCustomMessage(
+                calleeUserId,
+                UserTypeEnum.ADMIN.getValue(),
+                call.getConversationId(),
+                "call_rejected",
+                "",
+                extra
+        );
+        if (!sent) {
+            log.warn("[ImCall] sendCallRejectedToRc 失败 callId={} conv={}", call.getId(), call.getConversationId());
+        }
+    }
+
+    private void sendCallCancelledToRc(SystemImCallDO call) {
+        if (StrUtil.isBlank(call.getConversationId())) {
+            return;
+        }
+        AdminUserDO caller = adminUserService.getUser(call.getCallerId());
+        String callerName = caller != null
+                ? StrUtil.blankToDefault(caller.getNickname(), caller.getUsername())
+                : "User" + call.getCallerId();
+        Map<String, Object> extra = new HashMap<>();
+        extra.put("callId", call.getId());
+        extra.put("callerId", call.getCallerId());
+        extra.put("callerName", callerName);
+        boolean sent = rocketChatService.sendCustomMessage(
+                call.getCallerId(),
+                UserTypeEnum.ADMIN.getValue(),
+                call.getConversationId(),
+                "call_cancelled",
+                "",
+                extra
+        );
+        if (!sent) {
+            log.warn("[ImCall] sendCallCancelledToRc 失败 callId={} conv={}", call.getId(), call.getConversationId());
+        }
     }
 
     @Override
@@ -141,6 +221,9 @@ public class ImCallServiceImpl implements ImCallService {
         if ("RINGING".equals(call.getStatus())) {
             call.setStatus("MISSED");
             call.setDurationSeconds(0);
+            if (Objects.equals(call.getCallerId(), userId)) {
+                sendCallCancelledToRc(call);
+            }
         } else if ("IN_PROGRESS".equals(call.getStatus())) {
             call.setStatus("ENDED");
             if (call.getStartTime() != null) {
@@ -187,6 +270,31 @@ public class ImCallServiceImpl implements ImCallService {
         String ts = String.valueOf(System.currentTimeMillis());
         String rand = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         return "call-" + ("audio".equals(mode) ? "a" : "v") + "-" + safeConv + "-" + ts + "-" + rand;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int processCallTimeout(int timeoutSeconds) {
+        LocalDateTime threshold = LocalDateTime.now().minusSeconds(Math.max(timeoutSeconds, 1));
+        List<SystemImCallDO> ringing = imCallMapper.selectRingingOlderThan(null, threshold);
+        int count = 0;
+        for (SystemImCallDO call : ringing) {
+            try {
+                call.setStatus("MISSED");
+                call.setRejectReason(REASON_TIMEOUT);
+                call.setEndTime(LocalDateTime.now());
+                call.setDurationSeconds(0);
+                imCallMapper.updateById(call);
+                sendCallRejectedToRc(call, call.getCalleeId(), REASON_TIMEOUT);
+                count++;
+            } catch (Exception e) {
+                log.warn("[ImCall] processCallTimeout 单条失败 callId={}", call.getId(), e);
+            }
+        }
+        if (count > 0) {
+            log.info("[ImCall] processCallTimeout 处理 {} 条超时来电", count);
+        }
+        return count;
     }
 }
 

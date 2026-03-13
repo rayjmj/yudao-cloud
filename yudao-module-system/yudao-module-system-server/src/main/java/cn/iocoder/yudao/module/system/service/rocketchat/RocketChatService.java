@@ -180,6 +180,21 @@ public interface RocketChatService {
     boolean setGroupAnnouncement(Long yudaoUserId, Integer userType, String roomId, RocketChatGroupAnnouncementSaveReqVO req);
 
     /**
+     * 发送自定义类型消息到 RC 房间（如 call_rejected）
+     * 用于后端统一推送通话状态，主叫端订阅后可停止响铃并展示对应文案。
+     *
+     * @param yudaoUserId 发送方用户 ID（消息将以该用户身份发送）
+     * @param userType    用户类型
+     * @param roomId      RC 房间 ID（rid）
+     * @param msgType     消息类型（t 字段），如 call_rejected
+     * @param msgText     消息文本（msg 字段），可为空
+     * @param extra       扩展数据（extra 字段）
+     * @return 是否发送成功
+     */
+    boolean sendCustomMessage(Long yudaoUserId, Integer userType, String roomId,
+                             String msgType, String msgText, Map<String, Object> extra);
+
+    /**
      * 撤回/删除消息（chat.delete，仅本人消息可撤回）
      *
      * @param msgId    消息 ID

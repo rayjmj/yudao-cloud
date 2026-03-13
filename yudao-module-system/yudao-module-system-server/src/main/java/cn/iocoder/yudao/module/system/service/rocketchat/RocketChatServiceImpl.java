@@ -1618,6 +1618,34 @@ public class RocketChatServiceImpl implements RocketChatService {
     }
 
     @Override
+    public boolean sendCustomMessage(Long yudaoUserId, Integer userType, String roomId,
+                                    String msgType, String msgText, Map<String, Object> extra) {
+        if (StrUtil.isBlank(roomId) || StrUtil.isBlank(msgType)) return false;
+        if (!checkConfig()) return false;
+        Map<String, Object> message = new HashMap<>();
+        message.put("rid", roomId);
+        message.put("msg", StrUtil.blankToDefault(msgText, ""));
+        message.put("t", msgType);
+        if (extra != null && !extra.isEmpty()) {
+            message.put("extra", extra);
+        }
+        RocketChatProxyReqVO req = new RocketChatProxyReqVO();
+        req.setPath("chat.sendMessage");
+        req.setMethod("POST");
+        req.setBody(Map.of("message", message));
+        try {
+            Object result = proxy(yudaoUserId, userType, req);
+            if (result instanceof Map) {
+                return Boolean.TRUE.equals(((Map<?, ?>) result).get("success"));
+            }
+            return false;
+        } catch (Exception e) {
+            log.warn("[RocketChat] sendCustomMessage 失败 roomId={} msgType={}", roomId, msgType, e);
+            return false;
+        }
+    }
+
+    @Override
     public Boolean deleteMessage(Long yudaoUserId, Integer userType, String msgId, String roomId) {
         if (StrUtil.isBlank(msgId) || StrUtil.isBlank(roomId)) return false;
         RocketChatTokenRespVO tokenVo = getOrCreateToken(yudaoUserId, userType);

@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS `system_im_call` (
   `start_time`      datetime     NULL COMMENT '通话开始时间（接听时写入）',
   `end_time`        datetime     NULL COMMENT '通话结束时间',
   `duration_seconds` int         NULL COMMENT '通话时长（秒，结束时计算）',
+  `reject_reason`    varchar(20) NULL COMMENT '拒绝原因：busy/declined/timeout（被叫拒绝或超时时）',
   `extra`           json         NULL COMMENT '扩展字段（如对端设备、网络质量等）',
   `creator`         varchar(64)  DEFAULT '' COMMENT '创建者',
   `create_time`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -141,4 +142,7 @@ CREATE TABLE IF NOT EXISTS `system_im_call` (
   KEY `idx_system_im_call_callee` (`callee_id`, `create_time`),
   KEY `idx_system_im_call_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='IM 私聊/群聊通话记录';
+
+-- 若 system_im_call 表已存在，补充 reject_reason 字段（来电冲突处理）
+-- ALTER TABLE `system_im_call` ADD COLUMN `reject_reason` varchar(20) NULL COMMENT '拒绝原因：busy/declined/timeout' AFTER `duration_seconds`;
 

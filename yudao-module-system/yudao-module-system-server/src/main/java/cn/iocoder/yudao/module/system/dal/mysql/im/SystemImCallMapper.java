@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.system.dal.dataobject.im.SystemImCallDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -39,6 +40,19 @@ public interface SystemImCallMapper extends BaseMapperX<SystemImCallDO> {
         return selectOne(new LambdaQueryWrapperX<SystemImCallDO>()
                 .eq(SystemImCallDO::getId, id)
                 .eqIfPresent(SystemImCallDO::getTenantId, tenantId));
+    }
+
+    /**
+     * 查询超时未接的 RINGING 通话（create_time 早于指定时间）
+     *
+     * @param tenantId  租户ID，null 时不过滤
+     * @param beforeTime 时间阈值
+     */
+    default List<SystemImCallDO> selectRingingOlderThan(Long tenantId, LocalDateTime beforeTime) {
+        return selectList(new LambdaQueryWrapperX<SystemImCallDO>()
+                .eq(SystemImCallDO::getStatus, "RINGING")
+                .eqIfPresent(SystemImCallDO::getTenantId, tenantId)
+                .lt(SystemImCallDO::getCreateTime, beforeTime));
     }
 }
 

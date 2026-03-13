@@ -73,6 +73,11 @@ public class SystemImCallDO extends TenantBaseDO {
     private Integer durationSeconds;
 
     /**
+     * 拒绝原因：busy/declined/timeout（被叫拒绝或超时时）
+     */
+    private String rejectReason;
+
+    /**
      * 扩展字段（JSON）
      */
     private String extra;
