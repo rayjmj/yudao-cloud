@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.system.service.meeting;
 import cn.iocoder.yudao.module.system.controller.admin.meeting.vo.MeetingCreateReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.meeting.vo.MeetingUpdateReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingDO;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingParticipantDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingRecordingDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingSummaryDO;
@@ -50,6 +52,15 @@ public interface MeetingService {
     List<SystemMeetingSummaryDO> getSummaries(Long meetingId, String language);
 
     List<SystemMeetingParticipantDO> getParticipants(Long meetingId);
+
+    /**
+     * 商业级：参与人分页（大会议时使用）
+     *
+     * @param meetingId 会议ID
+     * @param pageParam 分页参数
+     * @return 分页结果
+     */
+    PageResult<SystemMeetingParticipantDO> getParticipantsPage(Long meetingId, PageParam pageParam);
 
     void muteParticipant(Long meetingId, String participantIdentity, Long operatorUserId);
 

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.system.controller.admin.meeting;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.system.controller.admin.meeting.vo.*;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingParticipantDO;
@@ -8,15 +10,18 @@ import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingRecord
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingSummaryDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingChatMessageDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingTranscriptionDO;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.system.framework.livekit.config.LiveKitProperties;
 import cn.iocoder.yudao.module.system.service.meeting.MeetingChatService;
 import cn.iocoder.yudao.module.system.service.meeting.MeetingService;
+import cn.hutool.core.io.IoUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,7 +29,9 @@ import java.util.stream.Collectors;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MEETING_CHAT_FILE_TOO_BIG;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MEETING_NOT_EXISTS;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MEETING_NOT_PARTICIPANT;
 
 @Tag(name = "管理后台 - 在线会议")
 @RestController
@@ -40,6 +47,9 @@ public class MeetingController {
 
     @Resource
     private LiveKitProperties liveKitProperties;
+
+    @Resource
+    private FileApi fileApi;
 
     @PostMapping("/create")
     @Operation(summary = "创建在线会议")
@@ -75,6 +85,29 @@ public class MeetingController {
         SystemMeetingDO meeting = meetingService.getMeeting(id);
         List<SystemMeetingParticipantDO> participants = meetingService.getParticipants(id);
         return success(toMeetingRespVO(meeting, participants));
+    }
+
+    @GetMapping("/participants")
+    @Operation(summary = "商业级：参与人分页（大会议时使用）")
+    public CommonResult<PageResult<MeetingRespVO.ParticipantRespVO>> getParticipantsPage(
+            @RequestParam("id") Long meetingId,
+            @RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "50") Integer pageSize) {
+        PageParam pageParam = new PageParam();
+        pageParam.setPageNo(pageNo);
+        pageParam.setPageSize(pageSize);
+        PageResult<SystemMeetingParticipantDO> page = meetingService.getParticipantsPage(meetingId, pageParam);
+        List<MeetingRespVO.ParticipantRespVO> list = page.getList().stream().map(p -> {
+            MeetingRespVO.ParticipantRespVO vo = new MeetingRespVO.ParticipantRespVO();
+            vo.setId(p.getId());
+            vo.setUserId(p.getUserId());
+            vo.setRole(p.getRole());
+            vo.setInviteStatus(p.getInviteStatus());
+            vo.setJoinStatus(p.getJoinStatus());
+            vo.setLanguagePref(p.getLanguagePref());
+            return vo;
+        }).collect(Collectors.toList());
+        return success(new PageResult<>(list, page.getTotal()));
     }
 
     @GetMapping("/get-by-room")
@@ -208,6 +241,37 @@ public class MeetingController {
     public CommonResult<Boolean> leaveMeeting(@RequestParam("id") Long id) {
         meetingService.leaveMeeting(id, getLoginUserId());
         return success(true);
+    }
+
+    @PostMapping("/chat/upload")
+    @Operation(summary = "上传会议聊天附件")
+    public CommonResult<MeetingChatUploadRespVO> uploadChatFile(
+            @RequestParam("meetingId") Long meetingId,
+            @RequestParam("file") MultipartFile file) throws Exception {
+        Long userId = getLoginUserId();
+        meetingService.getMeeting(meetingId);
+        List<SystemMeetingParticipantDO> participants = meetingService.getParticipants(meetingId);
+        boolean isParticipant = participants.stream().anyMatch(p -> userId.equals(p.getUserId()));
+        if (!isParticipant) {
+            throw exception(MEETING_NOT_PARTICIPANT);
+        }
+        byte[] content = IoUtil.readBytes(file.getInputStream());
+        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
+        String mimeType = file.getContentType();
+        boolean isImage = mimeType != null && mimeType.startsWith("image/");
+        long maxBytes = isImage ? 10L * 1024 * 1024 : 50L * 1024 * 1024;
+        if (content.length > maxBytes) {
+            throw exception(MEETING_CHAT_FILE_TOO_BIG, isImage ? "图片不超过 10MB" : "文件不超过 50MB");
+        }
+        String directory = "meeting/" + meetingId + "/chat";
+        String url = fileApi.createFile(content, fileName, directory, file.getContentType());
+
+        MeetingChatUploadRespVO vo = new MeetingChatUploadRespVO();
+        vo.setUrl(url);
+        vo.setName(fileName);
+        vo.setSize((long) content.length);
+        vo.setMimeType(file.getContentType());
+        return success(vo);
     }
 
     @PostMapping("/chat/send")
@@ -348,6 +412,10 @@ public class MeetingController {
         vo.setMsgType(m.getMsgType());
         vo.setCreateTime(m.getCreateTime());
         vo.setIsPrivate(m.getTargetUserId() != null);
+        vo.setAttachmentUrl(m.getAttachmentUrl());
+        vo.setAttachmentName(m.getAttachmentName());
+        vo.setAttachmentSize(m.getAttachmentSize());
+        vo.setAttachmentMime(m.getAttachmentMime());
         return vo;
     }
 }

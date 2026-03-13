@@ -38,6 +38,18 @@ public class SystemMeetingChatMessageDO extends TenantBaseDO {
     /** 消息内容 */
     private String content;
 
-    /** 消息类型：TEXT/EMOJI/IMAGE */
+    /** 消息类型：TEXT/EMOJI/IMAGE/FILE */
     private String msgType;
+
+    /** 附件访问 URL */
+    private String attachmentUrl;
+
+    /** 附件原名 */
+    private String attachmentName;
+
+    /** 附件大小 bytes */
+    private Long attachmentSize;
+
+    /** MIME 类型 */
+    private String attachmentMime;
 }

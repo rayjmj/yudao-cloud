@@ -211,6 +211,8 @@ public interface ErrorCodeConstants {
     ErrorCode MEETING_SUMMARY_NOT_EXISTS = new ErrorCode(1_002_035_007, "会议纪要不存在");
     ErrorCode MEETING_SUMMARY_GENERATING = new ErrorCode(1_002_035_008, "会议纪要正在生成中");
     ErrorCode MEETING_RECORDING_EGRESS_FAIL = new ErrorCode(1_002_035_009, "录制操作失败：{}");
+    ErrorCode MEETING_CHAT_FILE_TOO_BIG = new ErrorCode(1_002_035_010, "文件过大，{}");
+    ErrorCode MEETING_CHAT_RATE_LIMIT = new ErrorCode(1_002_035_011, "发言过于频繁，请稍后再试");
 
     // ========== 群聊通话 1-002-036-000 ==========
     ErrorCode GROUP_CALL_NOT_EXISTS = new ErrorCode(1_002_036_000, "群通话不存在");

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.infra.api.file;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.infra.api.file.dto.FileCreateReqDTO;
+import cn.iocoder.yudao.module.infra.api.file.dto.FileUploadToPathReqDTO;
 import cn.iocoder.yudao.module.infra.service.file.FileService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +27,20 @@ public class FileApiImpl implements FileApi {
     @Override
     public CommonResult<String> presignGetUrl(String url, Integer expirationSeconds) {
         return success(fileService.presignGetUrl(url, expirationSeconds));
+    }
+
+    @Override
+    public CommonResult<String> uploadToPath(FileUploadToPathReqDTO req) {
+        return success(fileService.uploadToPath(req.getContent(), req.getPath(), req.getType()));
+    }
+
+    @Override
+    public CommonResult<byte[]> getFileContentByPath(String path) {
+        try {
+            return success(fileService.getFileContentByPath(path));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
 }

@@ -14,10 +14,21 @@ import cn.iocoder.yudao.module.system.dal.mysql.meeting.SystemMeetingParticipant
 import cn.iocoder.yudao.module.system.dal.mysql.meeting.SystemMeetingRecordingMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.meeting.SystemMeetingSummaryMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.meeting.SystemMeetingTranscriptionMapper;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.infra.api.file.dto.FileUploadToPathReqDTO;
+import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
+import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import cn.iocoder.yudao.module.system.api.push.AppPushApi;
+import cn.iocoder.yudao.module.system.api.push.NotifyTemplatePushCategoryResolver;
+import cn.iocoder.yudao.module.system.api.push.PushCategoryConstants;
+import cn.iocoder.yudao.module.system.api.push.dto.AppPushSendReqDTO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.service.livekit.LiveKitEgressService;
 import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.system.framework.livekit.config.LiveKitProperties;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import com.fasterxml.jackson.core.type.TypeReference;
 import cn.iocoder.yudao.module.ai.util.AiUtils;
 import cn.iocoder.yudao.module.system.service.livekit.LiveKitRoomService;
 import cn.iocoder.yudao.module.system.service.livekit.LiveKitTokenService;
@@ -34,11 +45,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
-import java.util.List;
-import java.util.UUID;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 
@@ -75,6 +89,21 @@ public class MeetingServiceImpl implements MeetingService {
 
     @Autowired(required = false)
     private cn.iocoder.yudao.module.ai.service.model.AiModelService aiModelService;
+
+    @Resource
+    private NotifyMessageSendApi notifyMessageSendApi;
+
+    @Resource
+    private AppPushApi appPushApi;
+
+    @Resource
+    private AdminUserService adminUserService;
+
+    @Resource
+    private FileApi fileApi;
+
+    private static final String TRANSCRIPTION_PATH_PREFIX = "meeting-transcriptions/";
+    private static final String SUMMARY_PATH_PREFIX = "meeting-summaries/";
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -115,8 +144,83 @@ public class MeetingServiceImpl implements MeetingService {
             saveParticipant(meeting.getId(), organizerId, "HOST", null);
         }
 
+        // 给参与人（排除发起人）发送站内信 + App 推送
+        sendMeetingInviteNotify(meeting.getId(), meeting.getTitle(), organizerId,
+                participants != null ? participants : Collections.emptyList());
+
         log.info("[Meeting] created id={} title={} room={}", meeting.getId(), meeting.getTitle(), roomName);
         return meeting.getId();
+    }
+
+    /**
+     * 发送会议邀请站内信和 App 推送给参与人（排除发起人）
+     */
+    private void sendMeetingInviteNotify(Long meetingId, String title, Long organizerId,
+                                        List<MeetingCreateReqVO.ParticipantVO> participants) {
+        if (CollectionUtils.isEmpty(participants)) {
+            return;
+        }
+        List<Long> userIds = participants.stream()
+                .map(MeetingCreateReqVO.ParticipantVO::getUserId)
+                .filter(id -> !id.equals(organizerId))
+                .toList();
+        if (userIds.isEmpty()) {
+            return;
+        }
+        sendMeetingInviteNotifyForUserIds(meetingId, title, organizerId, userIds);
+    }
+
+    /**
+     * 给指定用户列表发送会议邀请站内信和 App 推送
+     */
+    private void sendMeetingInviteNotifyForUserIds(Long meetingId, String title, Long inviterId,
+                                                   List<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return;
+        }
+        String inviterName = "有人";
+        AdminUserDO inviter = adminUserService.getUser(inviterId);
+        if (inviter != null) {
+            inviterName = StringUtils.hasText(inviter.getNickname()) ? inviter.getNickname() : inviter.getUsername();
+        }
+        String meetingTitle = StringUtils.hasText(title) ? title : "会议";
+
+        Map<String, Object> templateParams = new HashMap<>();
+        templateParams.put("meetingId", meetingId);
+        templateParams.put("inviterName", inviterName);
+        templateParams.put("title", meetingTitle);
+
+        for (Long userId : userIds) {
+            try {
+                NotifySendSingleToUserReqDTO req = new NotifySendSingleToUserReqDTO();
+                req.setUserId(userId);
+                req.setTemplateCode("meeting_invite");
+                req.setTemplateParams(templateParams);
+                notifyMessageSendApi.sendSingleMessageToAdmin(req).checkError();
+                sendMeetingInvitePush(userId, meetingTitle, inviterName, meetingId);
+            } catch (Exception e) {
+                log.warn("[Meeting] sendMeetingInviteNotify failed userId={} meetingId={}", userId, meetingId, e);
+            }
+        }
+    }
+
+    private void sendMeetingInvitePush(Long userId, String meetingTitle, String inviterName, Long meetingId) {
+        try {
+            Map<String, String> data = new HashMap<>();
+            data.put("meetingId", String.valueOf(meetingId));
+            AppPushSendReqDTO pushReq = new AppPushSendReqDTO();
+            pushReq.setUserId(userId);
+            pushReq.setTitle("会议邀请");
+            pushReq.setBody(inviterName + " 邀请你参加会议：" + meetingTitle);
+            pushReq.setData(data);
+            pushReq.setCategory(NotifyTemplatePushCategoryResolver.getCategoryByTemplateCode("meeting_invite"));
+            if (pushReq.getCategory() == null) {
+                pushReq.setCategory(PushCategoryConstants.MEETING_REMIND);
+            }
+            appPushApi.sendPushToAdmin(pushReq).checkError();
+        } catch (Exception e) {
+            log.debug("[Meeting] sendMeetingInvitePush failed userId={}", userId, e);
+        }
     }
 
     private void saveParticipant(Long meetingId, Long userId, String role, String languagePref) {
@@ -307,6 +411,19 @@ public class MeetingServiceImpl implements MeetingService {
     public List<SystemMeetingTranscriptionDO> getTranscriptions(Long meetingId, String language) {
         getMeetingOrThrow(meetingId);
         Long tenantId = TenantContextHolder.getTenantId();
+        String path = TRANSCRIPTION_PATH_PREFIX + tenantId + "/" + meetingId + "/content.json";
+        try {
+            byte[] content = fileApi.getFileContentByPath(path).getData();
+            if (content != null && content.length > 0) {
+                List<SystemMeetingTranscriptionDO> all = parseTranscriptionsFromJson(content, meetingId);
+                if (StringUtils.hasText(language)) {
+                    all.removeIf(t -> !language.equals(t.getLanguage()));
+                }
+                return all;
+            }
+        } catch (Exception e) {
+            log.debug("[Meeting] no cloud transcription meetingId={} path={}", meetingId, path);
+        }
         if (StringUtils.hasText(language)) {
             return transcriptionMapper.selectList(
                 new LambdaQueryWrapperX<SystemMeetingTranscriptionDO>()
@@ -319,14 +436,69 @@ public class MeetingServiceImpl implements MeetingService {
         return transcriptionMapper.selectByMeetingIdAndTenantId(meetingId, tenantId);
     }
 
+    private List<SystemMeetingTranscriptionDO> parseTranscriptionsFromJson(byte[] content, Long meetingId) {
+        List<Map<String, Object>> list = JsonUtils.parseObject(
+                new String(content, java.nio.charset.StandardCharsets.UTF_8),
+                new TypeReference<List<Map<String, Object>>>() {});
+        if (list == null) return Collections.emptyList();
+        List<SystemMeetingTranscriptionDO> result = new java.util.ArrayList<>(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            Map<String, Object> m = list.get(i);
+            SystemMeetingTranscriptionDO d = new SystemMeetingTranscriptionDO();
+            d.setId((long) (i + 1));
+            d.setMeetingId(meetingId);
+            d.setSpeakerId(m.get("speakerId") != null ? ((Number) m.get("speakerId")).longValue() : null);
+            d.setSpeakerName((String) m.get("speakerName"));
+            d.setLanguage((String) m.get("language"));
+            d.setStartTime(m.get("startTime") != null ? LocalDateTime.parse(m.get("startTime").toString()) : null);
+            d.setEndTime(m.get("endTime") != null ? LocalDateTime.parse(m.get("endTime").toString()) : null);
+            d.setTextOriginal((String) m.get("textOriginal"));
+            d.setTextMainLang((String) m.get("textMainLang"));
+            d.setSegmentIndex(m.get("segmentIndex") != null ? ((Number) m.get("segmentIndex")).intValue() : i);
+            result.add(d);
+        }
+        return result;
+    }
+
+    private void exportTranscriptionsToCloud(Long meetingId, Long tenantId) {
+        List<SystemMeetingTranscriptionDO> list = transcriptionMapper.selectByMeetingIdAndTenantId(meetingId, tenantId);
+        if (CollectionUtils.isEmpty(list)) return;
+        try {
+            List<Map<String, Object>> payload = new java.util.ArrayList<>(list.size());
+            for (SystemMeetingTranscriptionDO t : list) {
+                Map<String, Object> m = new HashMap<>();
+                m.put("speakerId", t.getSpeakerId());
+                m.put("speakerName", t.getSpeakerName());
+                m.put("language", t.getLanguage());
+                m.put("startTime", t.getStartTime() != null ? t.getStartTime().toString() : null);
+                m.put("endTime", t.getEndTime() != null ? t.getEndTime().toString() : null);
+                m.put("textOriginal", t.getTextOriginal());
+                m.put("textMainLang", t.getTextMainLang());
+                m.put("segmentIndex", t.getSegmentIndex());
+                payload.add(m);
+            }
+            String path = TRANSCRIPTION_PATH_PREFIX + tenantId + "/" + meetingId + "/content.json";
+            String json = JsonUtils.toJsonString(payload);
+            FileUploadToPathReqDTO req = new FileUploadToPathReqDTO();
+            req.setPath(path);
+            req.setContent(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            req.setType("application/json");
+            fileApi.uploadToPath(req).getCheckedData();
+            transcriptionMapper.delete(new LambdaQueryWrapperX<SystemMeetingTranscriptionDO>()
+                    .eq(SystemMeetingTranscriptionDO::getMeetingId, meetingId));
+            log.info("[Meeting] exported transcriptions to cloud meetingId={} segments={}", meetingId, list.size());
+        } catch (Exception e) {
+            log.error("[Meeting] failed to export transcriptions to cloud meetingId={}", meetingId, e);
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void generateSummary(Long meetingId, String language) {
         SystemMeetingDO meeting = getMeetingOrThrow(meetingId);
         Long tenantId = TenantContextHolder.getTenantId();
 
-        List<SystemMeetingTranscriptionDO> transcriptions =
-                transcriptionMapper.selectByMeetingIdAndTenantId(meetingId, tenantId);
+        List<SystemMeetingTranscriptionDO> transcriptions = getTranscriptions(meetingId, null);
         if (CollectionUtils.isEmpty(transcriptions)) {
             log.warn("[Meeting] no transcriptions for meetingId={}, generating empty summary", meetingId);
         }
@@ -374,18 +546,46 @@ public class MeetingServiceImpl implements MeetingService {
         }
 
         String lang = StringUtils.hasText(language) ? language : "zh-CN";
-        SystemMeetingSummaryDO summary = SystemMeetingSummaryDO.builder()
-                .meetingId(meetingId)
-                .language(lang)
-                .summary(summaryText)
-                .decisions(decisionsText)
-                .actionItems(actionItemsText)
-                .generatedBy(generatedBy)
-                .generatedAt(LocalDateTime.now())
-                .build();
-        summary.setTenantId(tenantId);
-        summaryMapper.insert(summary);
-        log.info("[Meeting] summary generated meetingId={} lang={} by={}", meetingId, lang, generatedBy);
+        LocalDateTime generatedAt = LocalDateTime.now();
+        try {
+            String path = SUMMARY_PATH_PREFIX + tenantId + "/" + meetingId + ".json";
+            List<Map<String, Object>> summaries = fetchSummariesArrayFromCloud(path);
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("language", lang);
+            entry.put("summary", summaryText);
+            entry.put("decisions", decisionsText);
+            entry.put("actionItems", actionItemsText);
+            entry.put("generatedBy", generatedBy);
+            entry.put("generatedAt", generatedAt.toString());
+            int idx = -1;
+            for (int i = 0; i < summaries.size(); i++) {
+                if (lang.equals(summaries.get(i).get("language"))) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx >= 0) summaries.set(idx, entry);
+            else summaries.add(entry);
+            FileUploadToPathReqDTO req = new FileUploadToPathReqDTO();
+            req.setPath(path);
+            req.setContent(JsonUtils.toJsonString(summaries).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            req.setType("application/json");
+            fileApi.uploadToPath(req).getCheckedData();
+            log.info("[Meeting] summary saved to cloud meetingId={} lang={} by={}", meetingId, lang, generatedBy);
+        } catch (Exception e) {
+            log.error("[Meeting] failed to save summary to cloud, fallback to DB meetingId={}", meetingId, e);
+            SystemMeetingSummaryDO summary = SystemMeetingSummaryDO.builder()
+                    .meetingId(meetingId)
+                    .language(lang)
+                    .summary(summaryText)
+                    .decisions(decisionsText)
+                    .actionItems(actionItemsText)
+                    .generatedBy(generatedBy)
+                    .generatedAt(generatedAt)
+                    .build();
+            summary.setTenantId(tenantId);
+            summaryMapper.insert(summary);
+        }
     }
 
     private static final String SUMMARY_PROMPT = """
@@ -434,10 +634,45 @@ public class MeetingServiceImpl implements MeetingService {
         return "会议「" + title + "」的自动纪要。共 " + count + " 条转写记录。" + preview;
     }
 
+    private List<Map<String, Object>> fetchSummariesArrayFromCloud(String path) {
+        try {
+            byte[] content = fileApi.getFileContentByPath(path).getData();
+            if (content != null && content.length > 0) {
+                List<Map<String, Object>> list = JsonUtils.parseObject(
+                        new String(content, java.nio.charset.StandardCharsets.UTF_8),
+                        new TypeReference<List<Map<String, Object>>>() {});
+                return list != null ? list : new java.util.ArrayList<>();
+            }
+        } catch (Exception e) {
+            log.debug("[Meeting] no cloud summaries path={}", path);
+        }
+        return new java.util.ArrayList<>();
+    }
+
     @Override
     public List<SystemMeetingSummaryDO> getSummaries(Long meetingId, String language) {
         getMeetingOrThrow(meetingId);
         Long tenantId = TenantContextHolder.getTenantId();
+        String path = SUMMARY_PATH_PREFIX + tenantId + "/" + meetingId + ".json";
+        try {
+            List<Map<String, Object>> summaries = fetchSummariesArrayFromCloud(path);
+            if (!summaries.isEmpty()) {
+                List<SystemMeetingSummaryDO> result = new java.util.ArrayList<>();
+                for (Map<String, Object> m : summaries) {
+                    String lang = (String) m.get("language");
+                    if (StringUtils.hasText(language) && !language.equals(lang)) continue;
+                    SystemMeetingSummaryDO s = mapToSummaryDO(m, meetingId);
+                    if (s != null) result.add(s);
+                }
+                if (!result.isEmpty()) {
+                    result.sort((a, b) -> (b.getGeneratedAt() != null && a.getGeneratedAt() != null)
+                            ? b.getGeneratedAt().compareTo(a.getGeneratedAt()) : 0);
+                    return result;
+                }
+            }
+        } catch (Exception e) {
+            log.debug("[Meeting] no cloud summaries meetingId={} path={}", meetingId, path);
+        }
         if (StringUtils.hasText(language)) {
             return summaryMapper.selectList(
                 new LambdaQueryWrapperX<SystemMeetingSummaryDO>()
@@ -450,11 +685,31 @@ public class MeetingServiceImpl implements MeetingService {
         return summaryMapper.selectByMeetingIdAndTenantId(meetingId, tenantId);
     }
 
+    private SystemMeetingSummaryDO mapToSummaryDO(Map<String, Object> m, Long meetingId) {
+        if (m == null) return null;
+        SystemMeetingSummaryDO d = new SystemMeetingSummaryDO();
+        d.setMeetingId(meetingId);
+        d.setLanguage((String) m.get("language"));
+        d.setSummary((String) m.get("summary"));
+        d.setDecisions((String) m.get("decisions"));
+        d.setActionItems((String) m.get("actionItems"));
+        d.setGeneratedBy((String) m.get("generatedBy"));
+        d.setGeneratedAt(m.get("generatedAt") != null ? LocalDateTime.parse(m.get("generatedAt").toString()) : null);
+        return d;
+    }
+
     @Override
     public List<SystemMeetingParticipantDO> getParticipants(Long meetingId) {
         getMeetingOrThrow(meetingId);
         Long tenantId = TenantContextHolder.getTenantId();
         return participantMapper.selectByMeetingIdAndTenantId(meetingId, tenantId);
+    }
+
+    @Override
+    public cn.iocoder.yudao.framework.common.pojo.PageResult<SystemMeetingParticipantDO> getParticipantsPage(Long meetingId, cn.iocoder.yudao.framework.common.pojo.PageParam pageParam) {
+        getMeetingOrThrow(meetingId);
+        Long tenantId = TenantContextHolder.getTenantId();
+        return participantMapper.selectPageByMeetingId(meetingId, tenantId, pageParam);
     }
 
     @Override
@@ -497,6 +752,7 @@ public class MeetingServiceImpl implements MeetingService {
             meeting.setStatus("ENDED");
             meetingMapper.updateById(meeting);
             log.info("[Meeting] auto-ended meetingId={} (last participant left)", meetingId);
+            exportTranscriptionsToCloud(meetingId, tenantId);
         }
         log.info("[Meeting] leave meetingId={} userId={}", meetingId, userId);
     }
@@ -515,11 +771,16 @@ public class MeetingServiceImpl implements MeetingService {
             throw exception(ErrorCodeConstants.MEETING_ALREADY_ENDED);
         }
         Long tenantId = TenantContextHolder.getTenantId();
+        List<Long> newlyInvited = new java.util.ArrayList<>(userIds.size());
         for (Long userId : userIds) {
             if (participantMapper.selectByMeetingIdAndUserIdAndTenantId(meetingId, userId, tenantId) != null) {
                 continue;
             }
             saveParticipant(meetingId, userId, "ATTENDEE", null);
+            newlyInvited.add(userId);
+        }
+        if (!newlyInvited.isEmpty()) {
+            sendMeetingInviteNotifyForUserIds(meetingId, meeting.getTitle(), operatorUserId, newlyInvited);
         }
         log.info("[Meeting] invited participants meetingId={} userIds={}", meetingId, userIds);
     }

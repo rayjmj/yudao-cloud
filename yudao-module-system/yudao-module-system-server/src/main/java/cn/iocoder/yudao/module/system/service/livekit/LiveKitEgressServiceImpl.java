@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.system.service.livekit;
 
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
-import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.module.infra.api.file.FileConfigApi;
+import cn.iocoder.yudao.module.infra.api.file.dto.RecordingStorageS3ConfigDTO;
 import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.system.framework.livekit.config.LiveKitProperties;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,6 +33,9 @@ public class LiveKitEgressServiceImpl implements LiveKitEgressService {
     @Resource
     private LiveKitTokenService liveKitTokenService;
 
+    @Resource
+    private FileConfigApi fileConfigApi;
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     @Override
@@ -45,28 +49,29 @@ public class LiveKitEgressServiceImpl implements LiveKitEgressService {
             ObjectNode body = OBJECT_MAPPER.createObjectNode();
             body.put("room_name", roomName);
 
-            LiveKitProperties.Recording rec = properties.getRecording();
-            if (Boolean.TRUE.equals(rec.getS3Enabled()) && StringUtils.hasText(rec.getBucket())) {
+            String pathPrefix = StringUtils.hasText(properties.getRecording().getPathPrefix())
+                    ? properties.getRecording().getPathPrefix() : "meeting-recordings";
+            String filepath = pathPrefix + "/" + tenantId + "/" + meetingId + "/{egress_id}.mp4";
+
+            RecordingStorageS3ConfigDTO s3Config = fileConfigApi.getMasterS3ConfigForRecording().getData();
+            if (s3Config != null && StringUtils.hasText(s3Config.getBucket())) {
                 ObjectNode fileOutput = OBJECT_MAPPER.createObjectNode();
-                String pathPrefix = StringUtils.hasText(rec.getPathPrefix()) ? rec.getPathPrefix() : "meeting-recordings";
-                String filepath = pathPrefix + "/" + tenantId + "/" + meetingId + "/{egress_id}.mp4";
                 fileOutput.put("filepath", filepath);
 
                 ObjectNode s3 = OBJECT_MAPPER.createObjectNode();
-                s3.put("access_key", rec.getAccessKey());
-                s3.put("secret", rec.getSecret());
-                s3.put("bucket", rec.getBucket());
-                if (StringUtils.hasText(rec.getRegion())) s3.put("region", rec.getRegion());
-                if (StringUtils.hasText(rec.getEndpoint())) s3.put("endpoint", rec.getEndpoint());
+                s3.put("access_key", s3Config.getAccessKey());
+                s3.put("secret", s3Config.getAccessSecret());
+                s3.put("bucket", s3Config.getBucket());
+                if (StringUtils.hasText(s3Config.getRegion())) s3.put("region", s3Config.getRegion());
+                if (StringUtils.hasText(s3Config.getEndpoint())) s3.put("endpoint", s3Config.getEndpoint());
                 fileOutput.set("s3", s3);
 
                 ArrayNode fileOutputs = OBJECT_MAPPER.createArrayNode();
                 fileOutputs.add(fileOutput);
                 body.set("file_outputs", fileOutputs);
             } else {
-                String pathPrefix = StringUtils.hasText(rec.getPathPrefix()) ? rec.getPathPrefix() : "meeting-recordings";
                 ObjectNode fileOutput = OBJECT_MAPPER.createObjectNode();
-                fileOutput.put("filepath", pathPrefix + "/" + tenantId + "/" + meetingId + "/{egress_id}.mp4");
+                fileOutput.put("filepath", filepath);
                 ArrayNode fileOutputs = OBJECT_MAPPER.createArrayNode();
                 fileOutputs.add(fileOutput);
                 body.set("file_outputs", fileOutputs);

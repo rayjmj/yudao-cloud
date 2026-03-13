@@ -57,8 +57,11 @@ SELECT '汇报被评论', 'report_commented', '汇报', '您的汇报「${report
 WHERE NOT EXISTS (SELECT 1 FROM system_notify_template WHERE code = 'report_commented' AND deleted = b'0');
 
 -- ----------------------------
--- 5. 会议提醒模版（type=70）
+-- 5. 会议模版（type=70）：会议邀请、会议即将开始
 -- ----------------------------
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT '会议邀请', 'meeting_invite', '会议', '${inviterName} 邀请你参加会议：${title}，点击查看详情。', 70, '["meetingId","inviterName","title"]', 0, '在线会议-创建/预约时通知参与人', '1', NOW(), '1', NOW(), b'0' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM system_notify_template WHERE code = 'meeting_invite' AND deleted = b'0');
 INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 SELECT '会议即将开始', 'meeting_remind', '会议', '「${meetingTitle}」即将在 ${minutes} 分钟后开始，请准时参加。', 70, '["meetingRoomId","meetingBookingId","meetingTitle","minutes"]', 0, '会议-开始前 N 分钟提醒预约人', '1', NOW(), '1', NOW(), b'0' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM system_notify_template WHERE code = 'meeting_remind' AND deleted = b'0');

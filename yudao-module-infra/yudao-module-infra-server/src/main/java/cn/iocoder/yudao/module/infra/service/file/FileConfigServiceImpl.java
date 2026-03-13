@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientFactory;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.enums.FileStorageEnum;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.cache.CacheUtils.buildAsyncReloadingCache;
@@ -201,6 +203,19 @@ public class FileConfigServiceImpl implements FileConfigService {
     @Override
     public FileClient getMasterFileClient() {
         return clientCache.getUnchecked(CACHE_MASTER_ID);
+    }
+
+    @Override
+    public Optional<S3FileClientConfig> getMasterS3Config() {
+        FileConfigDO config = fileConfigMapper.selectByMaster();
+        if (config == null || !FileStorageEnum.S3.getStorage().equals(config.getStorage())) {
+            return Optional.empty();
+        }
+        FileClientConfig cfg = config.getConfig();
+        if (cfg instanceof S3FileClientConfig s3Config) {
+            return Optional.of(s3Config);
+        }
+        return Optional.empty();
     }
 
 }

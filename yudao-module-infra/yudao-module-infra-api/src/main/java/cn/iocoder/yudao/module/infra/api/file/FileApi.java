@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.infra.api.file;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.infra.api.file.dto.FileCreateReqDTO;
+import cn.iocoder.yudao.module.infra.api.file.dto.FileUploadToPathReqDTO;
 import cn.iocoder.yudao.module.infra.enums.ApiConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,5 +70,25 @@ public interface FileApi {
     @Operation(summary = "生成文件预签名地址，用于读取")
     CommonResult<String> presignGetUrl(@NotEmpty(message = "URL 不能为空") @RequestParam("url") String url,
                                        Integer expirationSeconds);
+
+    /**
+     * 上传文件到指定路径（不写入 infra_file，用于会议转写/纪要等）
+     *
+     * @param req 请求体
+     * @return 访问 URL
+     */
+    @PostMapping(PREFIX + "/upload-to-path")
+    @Operation(summary = "上传文件到指定路径")
+    CommonResult<String> uploadToPath(@RequestBody FileUploadToPathReqDTO req);
+
+    /**
+     * 按路径获取文件内容（仅允许 meeting-transcriptions/、meeting-summaries/ 前缀）
+     *
+     * @param path 存储路径
+     * @return 文件内容
+     */
+    @GetMapping(PREFIX + "/content-by-path")
+    @Operation(summary = "按路径获取文件内容")
+    CommonResult<byte[]> getFileContentByPath(@NotEmpty(message = "路径不能为空") @RequestParam("path") String path);
 
 }

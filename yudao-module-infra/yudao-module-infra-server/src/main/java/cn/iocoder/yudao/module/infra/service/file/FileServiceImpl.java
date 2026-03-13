@@ -197,4 +197,28 @@ public class FileServiceImpl implements FileService {
         return client.getContent(path);
     }
 
+    private static final String ALLOWED_PATH_PREFIX_1 = "meeting-transcriptions/";
+    private static final String ALLOWED_PATH_PREFIX_2 = "meeting-summaries/";
+
+    @Override
+    @SneakyThrows
+    public String uploadToPath(byte[] content, String path, String type) {
+        if (StrUtil.isEmpty(type)) {
+            type = "application/json";
+        }
+        FileClient client = fileConfigService.getMasterFileClient();
+        Assert.notNull(client, "客户端(master) 不能为空");
+        return client.upload(content, path, type);
+    }
+
+    @Override
+    public byte[] getFileContentByPath(String path) throws Exception {
+        if (!path.startsWith(ALLOWED_PATH_PREFIX_1) && !path.startsWith(ALLOWED_PATH_PREFIX_2)) {
+            throw new IllegalArgumentException("非法路径，仅允许 meeting-transcriptions/ 或 meeting-summaries/ 前缀");
+        }
+        FileClient client = fileConfigService.getMasterFileClient();
+        Assert.notNull(client, "客户端(master) 不能为空");
+        return client.getContent(path);
+    }
+
 }

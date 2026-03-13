@@ -43,19 +43,15 @@ public class LiveKitProperties {
     private String apiSecret = "";
 
     /**
-     * 录制存储配置（可选）。配置后录制文件保存到 OSS meeting-recordings/ 路径，不显示在企业云盘
+     * 录制存储配置（可选）
+     * <p>
+     * S3 存储凭证已统一使用 Web 端「文件配置」主配置，此处仅保留 pathPrefix 用于路径前缀。
+     * </p>
      */
     private Recording recording = new Recording();
 
     @Data
     public static class Recording {
-        /** 是否启用 S3/OSS 输出（不启用则 Egress 使用默认本地输出） */
-        private Boolean s3Enabled = false;
-        private String accessKey = "";
-        private String secret = "";
-        private String region = "";
-        private String endpoint = "";
-        private String bucket = "";
         /** 路径前缀，如 meeting-recordings，最终路径为 {prefix}/{tenantId}/{meetingId}/{egressId}.mp4 */
         private String pathPrefix = "meeting-recordings";
     }

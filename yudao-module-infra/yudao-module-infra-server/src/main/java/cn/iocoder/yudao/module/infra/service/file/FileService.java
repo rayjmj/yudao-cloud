@@ -84,4 +84,24 @@ public interface FileService {
      */
     byte[] getFileContent(Long configId, String path) throws Exception;
 
+    /**
+     * 上传文件到指定路径（不写入 infra_file，用于会议转写/纪要等业务独立存储）
+     *
+     * @param content 文件内容
+     * @param path    存储路径，如 meeting-transcriptions/1/123/content.json
+     * @param type    MIME 类型
+     * @return 访问 URL
+     */
+    String uploadToPath(@NotEmpty(message = "文件内容不能为空") byte[] content,
+                        @NotEmpty(message = "路径不能为空") String path,
+                        String type);
+
+    /**
+     * 按路径获取文件内容（仅允许 meeting-transcriptions/、meeting-summaries/ 前缀）
+     *
+     * @param path 存储路径
+     * @return 文件内容
+     */
+    byte[] getFileContentByPath(String path) throws Exception;
+
 }

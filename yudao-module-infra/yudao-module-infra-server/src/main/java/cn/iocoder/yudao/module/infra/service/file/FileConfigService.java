@@ -5,9 +5,11 @@ import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigP
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigSaveReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.s3.S3FileClientConfig;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 文件配置 Service 接口
@@ -89,5 +91,15 @@ public interface FileConfigService {
      * @return 文件客户端
      */
     FileClient getMasterFileClient();
+
+    /**
+     * 获得主配置的 S3 存储配置（用于会议录制等）
+     * <p>
+     * 当主配置为 S3 类型时返回，否则返回 empty
+     * </p>
+     *
+     * @return S3 配置
+     */
+    Optional<S3FileClientConfig> getMasterS3Config();
 
 }

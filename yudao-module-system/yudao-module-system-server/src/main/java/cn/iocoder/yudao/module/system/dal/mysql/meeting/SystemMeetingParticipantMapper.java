@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.system.dal.mysql.meeting;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.system.dal.dataobject.meeting.SystemMeetingParticipantDO;
@@ -39,6 +41,14 @@ public interface SystemMeetingParticipantMapper extends BaseMapperX<SystemMeetin
                 .eq(SystemMeetingParticipantDO::getMeetingId, meetingId)
                 .eq(SystemMeetingParticipantDO::getUserId, userId)
                 .eqIfPresent(SystemMeetingParticipantDO::getTenantId, tenantId));
+    }
+
+    /** 商业级：参与人分页（按会议 + 租户） */
+    default PageResult<SystemMeetingParticipantDO> selectPageByMeetingId(Long meetingId, Long tenantId, PageParam pageParam) {
+        return selectPage(pageParam, new LambdaQueryWrapperX<SystemMeetingParticipantDO>()
+                .eq(SystemMeetingParticipantDO::getMeetingId, meetingId)
+                .eqIfPresent(SystemMeetingParticipantDO::getTenantId, tenantId)
+                .orderByAsc(SystemMeetingParticipantDO::getId));
     }
 }
 

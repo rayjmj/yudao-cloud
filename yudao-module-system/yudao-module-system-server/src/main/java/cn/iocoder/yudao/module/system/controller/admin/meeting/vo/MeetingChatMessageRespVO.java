@@ -20,4 +20,16 @@ public class MeetingChatMessageRespVO {
 
     @Schema(description = "是否私聊消息（仅收件人可见）")
     private Boolean isPrivate;
+
+    @Schema(description = "附件访问 URL")
+    private String attachmentUrl;
+
+    @Schema(description = "附件原名")
+    private String attachmentName;
+
+    @Schema(description = "附件大小 bytes")
+    private Long attachmentSize;
+
+    @Schema(description = "MIME 类型")
+    private String attachmentMime;
 }

@@ -1,12 +1,14 @@
 # 会议录制实现说明
 
-## 一、存储配置（云盘独立路径）
+## 一、存储配置（复用 Web 端文件配置）
 
-录制文件保存到 Web 端配置的云盘存储（OSS），但使用**独立路径** `meeting-recordings/{tenantId}/{meetingId}/`，**不写入** `infra_file` 表，因此**不会显示**在企业云盘模块的任何文件夹中，仅作为独立存储位置。
+录制文件保存到 **Web 端「文件配置」主配置** 的 S3 存储（阿里云、腾讯云、MinIO 等），使用**独立路径** `meeting-recordings/{tenantId}/{meetingId}/`，**不写入** `infra_file` 表，因此**不会显示**在企业云盘模块的任何文件夹中，仅作为独立存储位置。
 
 ### 配置方式
 
-在 `application.yaml` 中配置 `yudao.livekit.recording`：
+1. **Web 端文件配置**：在「基础设施 → 文件中心 → 文件配置」中配置 S3 存储（阿里云、腾讯云、MinIO 等），并设为**主配置**。会议录制将自动使用该配置的 accessKey、bucket、endpoint 等。
+
+2. **LiveKit 基础配置**（`application.yaml`）：
 
 ```yaml
 yudao:
@@ -16,17 +18,11 @@ yudao:
     api-key: devkey
     api-secret: your-secret
     recording:
-      s3-enabled: true
-      access-key: ${OSS_ACCESS_KEY}
-      secret: ${OSS_SECRET}
-      region: oss-cn-hangzhou
-      endpoint: https://oss-cn-hangzhou.aliyuncs.com
-      bucket: your-bucket
-      path-prefix: meeting-recordings
+      path-prefix: meeting-recordings  # 可选，默认 meeting-recordings
 ```
 
 - 路径格式：`{path-prefix}/{tenantId}/{meetingId}/{egressId}.mp4`
-- 不配置 S3 时，Egress 使用默认本地输出（filepath），需自行部署 webhook 获取 file_url
+- 主配置非 S3 时，Egress 使用默认本地输出（filepath），需自行部署 webhook 获取 file_url
 
 ## 二、后端已实现
 
