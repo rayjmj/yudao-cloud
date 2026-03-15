@@ -560,6 +560,14 @@ public class RocketChatServiceImpl implements RocketChatService {
             path = "/api/v1" + path;
         }
 
+        // 发消息后失效该房间的 history 缓存，保证挂断/发消息后拉历史能拿到最新（商业化：与微信等一致）
+        if ("POST".equalsIgnoreCase(req.getMethod()) && path.contains("chat.sendMessage")) {
+            String roomId = extractRoomIdFromSendMessageBody(req.getBody());
+            if (StrUtil.isNotBlank(roomId)) {
+                invalidateHistoryCacheForRoom(roomId);
+            }
+        }
+
         // history 接口短缓存，减少预取触发的重复请求
         if ("GET".equalsIgnoreCase(req.getMethod()) && isHistoryPath(path)) {
             String cacheKey = buildHistoryCacheKey(baseUrl, yudaoUserId, path, req.getParams());
@@ -617,6 +625,23 @@ public class RocketChatServiceImpl implements RocketChatService {
         String count = params != null ? String.valueOf(params.get("count")) : "";
         String latest = params != null ? String.valueOf(params.get("latest")) : "";
         return baseUrl + ":" + userId + ":" + path + ":" + rid + ":" + count + ":" + latest;
+    }
+
+    /** 从 chat.sendMessage 的 body 中取出 message.rid（房间 ID） */
+    @SuppressWarnings("unchecked")
+    private String extractRoomIdFromSendMessageBody(Map<String, Object> body) {
+        if (body == null) return null;
+        Object message = body.get("message");
+        if (!(message instanceof Map)) return null;
+        Object rid = ((Map<String, Object>) message).get("rid");
+        return rid != null ? String.valueOf(rid).trim() : null;
+    }
+
+    /** 失效指定房间的 history 缓存，使下次拉历史拿到最新（如刚发的 call_ended） */
+    private void invalidateHistoryCacheForRoom(String roomId) {
+        if (StrUtil.isBlank(roomId)) return;
+        String suffix = ":" + roomId + ":";
+        historyProxyCache.keySet().removeIf(key -> key != null && key.contains(suffix));
     }
 
     /** 为 history 结果中的语音消息回填 attachment.description（时长），换设备/重装后一致显示 */
