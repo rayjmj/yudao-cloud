@@ -107,6 +107,15 @@ public interface RedisKeyConstants {
     String WXA_SUBSCRIBE_TEMPLATE = "wxa_subscribe_template";
 
     /**
+     * 被踢出的访问令牌标记（单设备登录）
+     * <p>
+     * KEY 格式：oauth2_kicked_token:{accessToken}
+     * VALUE 数据类型：String "1"
+     * TTL: 5 分钟（足够客户端心跳检测到）
+     */
+    String OAUTH2_KICKED_TOKEN = "oauth2_kicked_token:%s";
+
+    /**
      * App 扫码登录的 ticket 缓存
      * KEY 格式：auth:scan_login:ticket:{ticketId}
      * VALUE 数据格式：String JSON {status, accessToken?, refreshToken?, expiresTime?, userId?}

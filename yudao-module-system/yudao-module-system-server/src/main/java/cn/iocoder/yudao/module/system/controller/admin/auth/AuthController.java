@@ -64,6 +64,8 @@ public class AuthController {
     private SocialClientService socialClientService;
     @Resource
     private AuthScanLoginService authScanLoginService;
+    @Resource
+    private cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenService oauth2TokenService;
 
     @Resource
     private SecurityProperties securityProperties;
@@ -232,6 +234,22 @@ public class AuthController {
             throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
         }
         authScanLoginService.confirm(ticketId, appToken);
+        return success(true);
+    }
+
+    // ========== 单设备登录：会话检查 ==========
+
+    @GetMapping("/check-session")
+    @PermitAll
+    @Operation(summary = "检查会话有效性（单设备登录心跳）")
+    public CommonResult<Boolean> checkSession(HttpServletRequest request) {
+        String token = SecurityFrameworkUtils.obtainAuthorization(request,
+                securityProperties.getTokenHeader(), securityProperties.getTokenParameter());
+        if (StrUtil.isBlank(token)) {
+            throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
+        }
+        // checkAccessToken 内部会区分"被踢出"与"令牌不存在/已过期"，抛出不同 msg
+        oauth2TokenService.checkAccessToken(token);
         return success(true);
     }
 

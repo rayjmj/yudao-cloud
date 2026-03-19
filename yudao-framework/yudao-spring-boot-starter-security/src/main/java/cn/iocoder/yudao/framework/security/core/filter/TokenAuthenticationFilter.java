@@ -98,7 +98,12 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
                     .setTenantId(accessToken.getTenantId()).setScopes(accessToken.getScopes())
                     .setExpiresTime(accessToken.getExpiresTime());
         } catch (ServiceException serviceException) {
-            // 校验 Token 不通过时，考虑到一些接口是无需登录的，所以直接返回 null 即可
+            // 被其他设备踢出时，直接抛出，让外层返回特定错误给客户端
+            if (serviceException.getMessage() != null
+                    && serviceException.getMessage().contains("已在其他设备登录")) {
+                throw serviceException;
+            }
+            // 其他 Token 校验不通过（过期、不存在等），考虑到一些接口无需登录，返回 null
             return null;
         }
     }

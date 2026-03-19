@@ -32,4 +32,19 @@ public interface OAuth2AccessTokenMapper extends BaseMapperX<OAuth2AccessTokenDO
                 .orderByDesc(OAuth2AccessTokenDO::getId));
     }
 
+    /**
+     * 查询用户的所有有效 token（用于单设备登录踢出其他设备）
+     *
+     * @param userId 用户ID
+     * @param userType 用户类型
+     * @param now 当前时间
+     * @return 有效的 token 列表
+     */
+    default List<OAuth2AccessTokenDO> selectListByUserIdAndUserType(Long userId, Integer userType, LocalDateTime now) {
+        return selectList(new LambdaQueryWrapperX<OAuth2AccessTokenDO>()
+                .eq(OAuth2AccessTokenDO::getUserId, userId)
+                .eq(OAuth2AccessTokenDO::getUserType, userType)
+                .gt(OAuth2AccessTokenDO::getExpiresTime, now));
+    }
+
 }

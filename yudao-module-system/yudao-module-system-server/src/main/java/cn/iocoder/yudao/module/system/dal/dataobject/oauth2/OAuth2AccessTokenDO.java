@@ -71,4 +71,19 @@ public class OAuth2AccessTokenDO extends TenantBaseDO {
      */
     private LocalDateTime expiresTime;
 
+    /**
+     * 设备唯一标识（UUID v4）
+     */
+    private String deviceId;
+
+    /**
+     * 设备名称（如 iPhone 15 Pro、Huawei Mate 60）
+     */
+    private String deviceName;
+
+    /**
+     * 设备类型（ios/android/harmony）
+     */
+    private String deviceType;
+
 }

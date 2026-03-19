@@ -53,4 +53,15 @@ public class AuthLoginReqVO extends CaptchaVerificationReqVO {
         return socialType == null || StrUtil.isNotEmpty(socialState);
     }
 
+    // ========== 单设备登录：设备信息 ==========
+
+    @Schema(description = "设备唯一标识", example = "550e8400-e29b-41d4-a716-446655440000")
+    private String deviceId;
+
+    @Schema(description = "设备名称", example = "iPhone 15 Pro")
+    private String deviceName;
+
+    @Schema(description = "设备类型", example = "ios")
+    private String deviceType;
+
 }

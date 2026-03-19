@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.OAUTH2_ACCESS_TOKEN;
+import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.OAUTH2_KICKED_TOKEN;
 
 /**
  * {@link OAuth2AccessTokenDO} 的 RedisDAO
@@ -49,6 +50,22 @@ public class OAuth2AccessTokenRedisDAO {
     public void deleteList(Collection<String> accessTokens) {
         List<String> redisKeys = CollectionUtils.convertList(accessTokens, OAuth2AccessTokenRedisDAO::formatKey);
         stringRedisTemplate.delete(redisKeys);
+    }
+
+    /**
+     * 标记 token 为"被踢出"（单设备登录），TTL 5 分钟
+     */
+    public void markKicked(String accessToken) {
+        String redisKey = String.format(OAUTH2_KICKED_TOKEN, accessToken);
+        stringRedisTemplate.opsForValue().set(redisKey, "1", 5, TimeUnit.MINUTES);
+    }
+
+    /**
+     * 检查 token 是否曾被踢出
+     */
+    public boolean isKicked(String accessToken) {
+        String redisKey = String.format(OAUTH2_KICKED_TOKEN, accessToken);
+        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(redisKey));
     }
 
     private static String formatKey(String accessToken) {

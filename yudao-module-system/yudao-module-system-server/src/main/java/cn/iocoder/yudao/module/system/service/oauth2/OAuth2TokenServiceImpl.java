@@ -59,11 +59,53 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes) {
+        return createAccessToken(userId, userType, clientId, scopes, null, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes,
+                                                 String deviceId, String deviceName, String deviceType) {
         OAuth2ClientDO clientDO = oauth2ClientService.validOAuthClientFromCache(clientId);
+
+        // 单设备登录：踢出该用户在其他设备的登录
+        if (StrUtil.isNotBlank(deviceId)) {
+            kickOtherDevices(userId, userType, deviceId);
+        }
+
         // 创建刷新令牌
         OAuth2RefreshTokenDO refreshTokenDO = createOAuth2RefreshToken(userId, userType, clientDO, scopes);
-        // 创建访问令牌
-        return createOAuth2AccessToken(refreshTokenDO, clientDO);
+        // 创建访问令牌（携带设备信息）
+        return createOAuth2AccessToken(refreshTokenDO, clientDO, deviceId, deviceName, deviceType);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OAuth2AccessTokenDO kickOtherDevices(Long userId, Integer userType, String currentDeviceId) {
+        // 查询该用户的所有有效 token（排除当前设备）
+        List<OAuth2AccessTokenDO> tokens = oauth2AccessTokenMapper.selectListByUserIdAndUserType(
+                userId, userType, LocalDateTime.now()
+        );
+
+        OAuth2AccessTokenDO kickedToken = null;
+        for (OAuth2AccessTokenDO token : tokens) {
+            // 跳过当前设备
+            if (StrUtil.equals(token.getDeviceId(), currentDeviceId)) {
+                continue;
+            }
+
+            // 记录被踢出的设备信息（只记录第一个，用于返回给前端提示）
+            if (kickedToken == null) {
+                kickedToken = token;
+            }
+
+            // 标记被踢出（Redis 5min TTL），供 checkAccessToken 区分
+            oauth2AccessTokenRedisDAO.markKicked(token.getAccessToken());
+            // 删除旧设备的 token
+            removeAccessToken(token.getAccessToken());
+        }
+
+        return kickedToken;
     }
 
     @Override
@@ -125,10 +167,17 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
         return accessTokenDO;
     }
 
+    /** 被其他设备踢出时的错误提示，前端据此弹出专用弹窗 */
+    public static final String KICKED_MSG = "您的账号已在其他设备登录，当前会话已失效";
+
     @Override
     public OAuth2AccessTokenDO checkAccessToken(String accessToken) {
         OAuth2AccessTokenDO accessTokenDO = getAccessToken(accessToken);
         if (accessTokenDO == null) {
+            // 优先检测是否被踢出（单设备登录），返回区分性错误
+            if (oauth2AccessTokenRedisDAO.isKicked(accessToken)) {
+                throw exception0(GlobalErrorCodeConstants.UNAUTHORIZED.getCode(), KICKED_MSG);
+            }
             throw exception0(GlobalErrorCodeConstants.UNAUTHORIZED.getCode(), "访问令牌不存在");
         }
         if (DateUtils.isExpired(accessTokenDO.getExpiresTime())) {
@@ -158,13 +207,19 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
     }
 
     private OAuth2AccessTokenDO createOAuth2AccessToken(OAuth2RefreshTokenDO refreshTokenDO, OAuth2ClientDO clientDO) {
+        return createOAuth2AccessToken(refreshTokenDO, clientDO, null, null, null);
+    }
+
+    private OAuth2AccessTokenDO createOAuth2AccessToken(OAuth2RefreshTokenDO refreshTokenDO, OAuth2ClientDO clientDO,
+                                                        String deviceId, String deviceName, String deviceType) {
         OAuth2AccessTokenDO accessTokenDO = new OAuth2AccessTokenDO().setAccessToken(generateAccessToken())
                 .setUserId(refreshTokenDO.getUserId()).setUserType(refreshTokenDO.getUserType())
                 .setUserInfo(buildUserInfo(refreshTokenDO.getUserId(), refreshTokenDO.getUserType()))
                 .setClientId(clientDO.getClientId()).setScopes(refreshTokenDO.getScopes())
                 .setRefreshToken(refreshTokenDO.getRefreshToken())
-                .setExpiresTime(LocalDateTime.now().plusSeconds(clientDO.getAccessTokenValiditySeconds()));
-        accessTokenDO.setTenantId(TenantContextHolder.getTenantId()); // 手动设置租户编号，避免缓存到 Redis 的时候，无对应的租户编号
+                .setExpiresTime(LocalDateTime.now().plusSeconds(clientDO.getAccessTokenValiditySeconds()))
+                .setDeviceId(deviceId).setDeviceName(deviceName).setDeviceType(deviceType);
+        accessTokenDO.setTenantId(TenantContextHolder.getTenantId());
         oauth2AccessTokenMapper.insert(accessTokenDO);
         // 记录到 Redis 中
         oauth2AccessTokenRedisDAO.set(accessTokenDO);

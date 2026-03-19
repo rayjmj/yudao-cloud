@@ -29,6 +29,31 @@ public interface OAuth2TokenService {
     OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes);
 
     /**
+     * 创建访问令牌（携带设备信息，支持单设备登录）
+     *
+     * @param userId 用户编号
+     * @param userType 用户类型
+     * @param clientId 客户端编号
+     * @param scopes 授权范围
+     * @param deviceId 设备唯一标识
+     * @param deviceName 设备名称
+     * @param deviceType 设备类型（ios/android/harmony）
+     * @return 访问令牌的信息
+     */
+    OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes,
+                                          String deviceId, String deviceName, String deviceType);
+
+    /**
+     * 踢出用户在其他设备的登录（单设备登录）
+     *
+     * @param userId 用户ID
+     * @param userType 用户类型
+     * @param currentDeviceId 当前设备ID（不踢出）
+     * @return 被踢出的设备 token 信息（用于返回给前端提示），无则返回 null
+     */
+    OAuth2AccessTokenDO kickOtherDevices(Long userId, Integer userType, String currentDeviceId);
+
+    /**
      * 刷新访问令牌
      *
      * 参考 DefaultTokenServices 的 refreshAccessToken 方法

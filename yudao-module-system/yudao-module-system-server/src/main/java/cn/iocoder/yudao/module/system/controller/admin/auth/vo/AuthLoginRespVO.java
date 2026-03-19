@@ -27,4 +27,24 @@ public class AuthLoginRespVO {
     @Schema(description = "过期时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime expiresTime;
 
+    @Schema(description = "被踢出的设备信息（如果有其他设备在线被踢出）")
+    private KickedDeviceInfo kickedDevice;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(description = "被踢出的设备信息")
+    public static class KickedDeviceInfo {
+
+        @Schema(description = "设备名称", example = "Huawei Mate 60")
+        private String deviceName;
+
+        @Schema(description = "设备类型", example = "harmony")
+        private String deviceType;
+
+        @Schema(description = "登录时间")
+        private LocalDateTime loginTime;
+    }
+
 }

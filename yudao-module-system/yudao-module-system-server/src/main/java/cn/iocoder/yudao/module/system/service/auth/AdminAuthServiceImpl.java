@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.service.auth;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.util.monitor.TracerUtils;
@@ -111,7 +112,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                     reqVO.getSocialType(), reqVO.getSocialCode(), reqVO.getSocialState()));
         }
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+        return createTokenAfterLoginSuccess(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME,
+                reqVO.getDeviceId(), reqVO.getDeviceName(), reqVO.getDeviceType());
     }
 
     @Override
@@ -144,7 +146,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         }
 
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE);
+        return createTokenAfterLoginSuccess(user.getId(), reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE,
+                reqVO.getDeviceId(), reqVO.getDeviceName(), reqVO.getDeviceType());
     }
 
     private void createLoginLog(Long userId, String username,
@@ -182,7 +185,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         }
 
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL);
+        return createTokenAfterLoginSuccess(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL,
+                reqVO.getDeviceId(), reqVO.getDeviceName(), reqVO.getDeviceType());
     }
 
     @VisibleForTesting
@@ -208,13 +212,34 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     }
 
     private AuthLoginRespVO createTokenAfterLoginSuccess(Long userId, String username, LoginLogTypeEnum logType) {
+        return createTokenAfterLoginSuccess(userId, username, logType, null, null, null);
+    }
+
+    private AuthLoginRespVO createTokenAfterLoginSuccess(Long userId, String username, LoginLogTypeEnum logType,
+                                                         String deviceId, String deviceName, String deviceType) {
         // 插入登陆日志
         createLoginLog(userId, username, logType, LoginResultEnum.SUCCESS);
-        // 创建访问令牌
+
+        // 单设备登录：先查询被踢出的设备信息（在 createAccessToken 内部会执行踢出）
+        OAuth2AccessTokenDO kickedToken = null;
+        if (StrUtil.isNotBlank(deviceId)) {
+            kickedToken = oauth2TokenService.kickOtherDevices(userId, getUserType().getValue(), deviceId);
+        }
+
+        // 创建访问令牌（携带设备信息）
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.createAccessToken(userId, getUserType().getValue(),
-                OAuth2ClientConstants.CLIENT_ID_DEFAULT, null);
+                OAuth2ClientConstants.CLIENT_ID_DEFAULT, null, deviceId, deviceName, deviceType);
+
         // 构建返回结果
-        return AuthConvert.INSTANCE.convert(accessTokenDO);
+        AuthLoginRespVO respVO = AuthConvert.INSTANCE.convert(accessTokenDO);
+        if (kickedToken != null) {
+            respVO.setKickedDevice(AuthLoginRespVO.KickedDeviceInfo.builder()
+                    .deviceName(kickedToken.getDeviceName())
+                    .deviceType(kickedToken.getDeviceType())
+                    .loginTime(kickedToken.getCreateTime())
+                    .build());
+        }
+        return respVO;
     }
 
     @Override

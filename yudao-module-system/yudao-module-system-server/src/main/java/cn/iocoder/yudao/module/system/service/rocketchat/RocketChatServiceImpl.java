@@ -315,6 +315,7 @@ public class RocketChatServiceImpl implements RocketChatService {
                 lm.put("msg", msg.get("msg"));
                 lm.put("ts", msg.get("ts"));
                 lm.put("u", msg.get("u"));
+                if (msg.get("t") != null) lm.put("t", msg.get("t"));
                 if (msg.get("attachments") != null) lm.put("attachments", msg.get("attachments"));
                 sub.put("lastMessage", lm);
                 lastMessageCache.put(rid, new CachedLastMessage(lm, System.currentTimeMillis()));
@@ -327,11 +328,17 @@ public class RocketChatServiceImpl implements RocketChatService {
     /** 客户端发送消息后调用，更新 lastMessage 缓存并失效 subscriptions 缓存，下次列表刷新可立即展示 */
     @Override
     public void updateLastMessageCache(Long yudaoUserId, Integer userType, String roomId, String msg, Object ts) {
+        updateLastMessageCache(yudaoUserId, userType, roomId, msg, ts, null);
+    }
+
+    /** 支持自定义消息类型的 lastMessage 缓存更新 */
+    private void updateLastMessageCache(Long yudaoUserId, Integer userType, String roomId, String msg, Object ts, String msgType) {
         if (StrUtil.isBlank(roomId)) return;
         String preview = msg != null && msg.length() > 200 ? msg.substring(0, 200) + "…" : msg;
         Map<String, Object> lm = new HashMap<>();
         lm.put("msg", preview);
         lm.put("ts", ts);
+        if (StrUtil.isNotBlank(msgType)) lm.put("t", msgType);
         lastMessageCache.put(roomId, new CachedLastMessage(lm, System.currentTimeMillis()));
         if (checkConfig()) invalidateSubscriptionsCache(getBaseUrl(), yudaoUserId, userType);
     }
@@ -1661,7 +1668,13 @@ public class RocketChatServiceImpl implements RocketChatService {
         try {
             Object result = proxy(yudaoUserId, userType, req);
             if (result instanceof Map) {
-                return Boolean.TRUE.equals(((Map<?, ?>) result).get("success"));
+                boolean success = Boolean.TRUE.equals(((Map<?, ?>) result).get("success"));
+                if (success) {
+                    // 更新 lastMessage 缓存，使消息列表能立即显示自定义消息（如通话结束）
+                    String ts = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").format(new java.util.Date());
+                    updateLastMessageCache(yudaoUserId, userType, roomId, msgText, ts, msgType);
+                }
+                return success;
             }
             return false;
         } catch (Exception e) {
