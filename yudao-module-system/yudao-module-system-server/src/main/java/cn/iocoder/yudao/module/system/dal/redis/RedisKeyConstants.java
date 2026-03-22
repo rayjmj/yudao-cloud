@@ -116,6 +116,14 @@ public interface RedisKeyConstants {
     String OAUTH2_KICKED_TOKEN = "oauth2_kicked_token:%s";
 
     /**
+     * 单设备登录：记录用户最新登录的 deviceId
+     * KEY 格式：oauth2:latest_device:{userType}:{userId}
+     * VALUE：最新登录的 deviceId
+     * TTL：永久（随用户登录更新）
+     */
+    String OAUTH2_LATEST_DEVICE = "oauth2:latest_device:%d:%d";
+
+    /**
      * App 扫码登录的 ticket 缓存
      * KEY 格式：auth:scan_login:ticket:{ticketId}
      * VALUE 数据格式：String JSON {status, accessToken?, refreshToken?, expiresTime?, userId?}

@@ -42,6 +42,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.AUTH_LOGIN_BAD_CREDENTIALS;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenServiceImpl;
 
 @Tag(name = "管理后台 - 认证")
 @RestController
@@ -248,7 +250,11 @@ public class AuthController {
         if (StrUtil.isBlank(token)) {
             throw exception(AUTH_LOGIN_BAD_CREDENTIALS);
         }
-        // checkAccessToken 内部会区分"被踢出"与"令牌不存在/已过期"，抛出不同 msg
+        // 先检查是否被其他设备顶替（基于 deviceId，不依赖 kicked 标记的 TTL）
+        if (oauth2TokenService.isKickedByDevice(token)) {
+            throw exception0(401, OAuth2TokenServiceImpl.KICKED_MSG);
+        }
+        // 再检查 token 本身是否有效
         oauth2TokenService.checkAccessToken(token);
         return success(true);
     }

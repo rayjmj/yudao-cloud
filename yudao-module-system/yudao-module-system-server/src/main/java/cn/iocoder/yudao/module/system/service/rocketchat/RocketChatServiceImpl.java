@@ -1537,7 +1537,9 @@ public class RocketChatServiceImpl implements RocketChatService {
         headers.set("X-User-Id", tokenVo.getUserId());
         Map<String, Object> body = new HashMap<>();
         body.put("roomId", roomId);
-        body.put("disableNotifications", mute);
+        Map<String, Object> notifications = new HashMap<>();
+        notifications.put("disableNotifications", mute);
+        body.put("notifications", notifications);
         try {
             HttpEntity<String> entity = new HttpEntity<>(toJsonString(body), headers);
             ResponseEntity<Map> resp = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);

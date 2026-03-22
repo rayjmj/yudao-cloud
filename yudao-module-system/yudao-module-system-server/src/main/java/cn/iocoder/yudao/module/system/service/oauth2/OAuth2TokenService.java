@@ -83,6 +83,14 @@ public interface OAuth2TokenService {
     OAuth2AccessTokenDO checkAccessToken(String accessToken);
 
     /**
+     * 检查指定 access token 对应的设备是否已被其他设备顶替（单设备登录）
+     *
+     * @param accessToken 访问令牌
+     * @return true 表示已被踢出
+     */
+    boolean isKickedByDevice(String accessToken);
+
+    /**
      * 移除访问令牌
      * 注意：该流程中，会移除相关的刷新令牌
      *

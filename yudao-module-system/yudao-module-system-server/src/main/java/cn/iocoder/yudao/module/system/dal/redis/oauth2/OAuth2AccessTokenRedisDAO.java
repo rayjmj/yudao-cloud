@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.OAUTH2_ACCESS_TOKEN;
 import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.OAUTH2_KICKED_TOKEN;
+import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.OAUTH2_LATEST_DEVICE;
 
 /**
  * {@link OAuth2AccessTokenDO} 的 RedisDAO
@@ -66,6 +67,22 @@ public class OAuth2AccessTokenRedisDAO {
     public boolean isKicked(String accessToken) {
         String redisKey = String.format(OAUTH2_KICKED_TOKEN, accessToken);
         return Boolean.TRUE.equals(stringRedisTemplate.hasKey(redisKey));
+    }
+
+    /**
+     * 记录用户最新登录的 deviceId（单设备登录）
+     */
+    public void setLatestDevice(Long userId, Integer userType, String deviceId) {
+        String redisKey = String.format(OAUTH2_LATEST_DEVICE, userType, userId);
+        stringRedisTemplate.opsForValue().set(redisKey, deviceId);
+    }
+
+    /**
+     * 获取用户最新登录的 deviceId
+     */
+    public String getLatestDevice(Long userId, Integer userType) {
+        String redisKey = String.format(OAUTH2_LATEST_DEVICE, userType, userId);
+        return stringRedisTemplate.opsForValue().get(redisKey);
     }
 
     private static String formatKey(String accessToken) {
