@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.service.dataease.impl;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.module.system.controller.admin.dataease.vo.DataEaseSysVariablesSyncReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.dept.vo.dept.DeptListReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dataease.DataEaseSyncLogDO;
 import cn.iocoder.yudao.framework.common.biz.system.permission.dto.DeptDataPermissionRespDTO;
@@ -187,7 +188,7 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
     }
 
     @Override
-    public Map<String, Object> syncSystemVariables() {
+    public Map<String, Object> syncSystemVariables(DataEaseSysVariablesSyncReqVO reqVO) {
         Map<String, Object> result = new HashMap<>();
         DataEaseSyncRespDTO check = checkIntegration();
         if (!Boolean.TRUE.equals(check.getSuccess())) {
@@ -197,9 +198,17 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
             result.put("existingVariableNames", List.of());
             return result;
         }
+        // 构建变量规格列表：前端传了自定义变量则使用，否则使用默认 4 个
+        List<DataEaseNativeSyncHelper.VariableSpec> varSpecs = null;
+        if (reqVO != null && reqVO.getVariables() != null && !reqVO.getVariables().isEmpty()) {
+            varSpecs = reqVO.getVariables().stream()
+                    .filter(v -> v.getName() != null && !v.getName().trim().isEmpty())
+                    .map(v -> new DataEaseNativeSyncHelper.VariableSpec(v.getName().trim(), v.getDefaultValue()))
+                    .toList();
+        }
         Map<String, String> created = new HashMap<>();
         List<String> existing = new ArrayList<>();
-        for (Map.Entry<String, String> e : dataEaseNativeSyncHelper.syncSystemVariables().entrySet()) {
+        for (Map.Entry<String, String> e : dataEaseNativeSyncHelper.syncSystemVariables(varSpecs).entrySet()) {
             if (e.getValue() != null) {
                 created.put(e.getKey(), e.getValue());
             } else {

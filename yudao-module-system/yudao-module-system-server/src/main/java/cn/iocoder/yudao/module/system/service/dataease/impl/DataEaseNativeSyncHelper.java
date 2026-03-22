@@ -282,17 +282,41 @@ public class DataEaseNativeSyncHelper {
     }
 
     /**
-     * 同步数据权限所需的 4 个系统变量到 DataEase。若已存在则跳过。
-     * 返回 Map：变量名 -> 变量 ID（新创建的）或 null（已存在需手动查 ID）
+     * 变量规格：由前端传入的自定义变量定义
      */
-    public Map<String, String> syncSystemVariables() {
+    public record VariableSpec(String name, String defaultValue) {}
+
+    /** 默认的 4 个系统变量规格 */
+    private static final List<Map<String, Object>> DEFAULT_VAR_SPECS = List.of(
+            buildVarSpec("dept_id", "0", 0, 999999),
+            buildVarSpec("data_scope", "1", 1, 5),
+            buildVarSpecText("data_scope_dept_ids", "-"),
+            buildVarSpec("user_id", "0", 0, 999999999));
+
+    /**
+     * 同步系统变量到 DataEase。
+     * @param customSpecs 自定义变量列表，为 null 或空时使用默认 4 个变量
+     */
+    public Map<String, String> syncSystemVariables(List<VariableSpec> customSpecs) {
         String orgId = String.valueOf(dataEaseProperties.getOrgDefaultId());
         switchOrg(orgId);
-        List<Map<String, Object>> specs = List.of(
-                buildVarSpec("dept_id", "0", 0, 999999),
-                buildVarSpec("data_scope", "1", 1, 5),
-                buildVarSpecText("data_scope_dept_ids", "-"),
-                buildVarSpec("user_id", "0", 0, 999999999));
+
+        List<Map<String, Object>> specs;
+        if (customSpecs != null && !customSpecs.isEmpty()) {
+            // 使用前端传入的自定义变量列表
+            specs = new ArrayList<>();
+            for (VariableSpec vs : customSpecs) {
+                String defVal = StrUtil.blankToDefault(vs.defaultValue(), "");
+                // 尝试判断是否为数值型：默认值可解析为数字则用 num，否则用 text
+                if (isNumeric(defVal) || defVal.isEmpty()) {
+                    specs.add(buildVarSpecText(vs.name(), defVal.isEmpty() ? "-" : defVal));
+                } else {
+                    specs.add(buildVarSpecText(vs.name(), defVal));
+                }
+            }
+        } else {
+            specs = new ArrayList<>(DEFAULT_VAR_SPECS);
+        }
         Map<String, String> result = new HashMap<>();
         String url = joinUrl(getApiBaseUrl(), PATH_SYS_VARIABLE_CREATE);
         for (Map<String, Object> spec : specs) {
@@ -493,6 +517,16 @@ public class DataEaseNativeSyncHelper {
             }
         }
         return out;
+    }
+
+    private static boolean isNumeric(String str) {
+        if (StrUtil.isBlank(str)) return false;
+        try {
+            Double.parseDouble(str);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private String joinUrl(String baseUrl, String path) {

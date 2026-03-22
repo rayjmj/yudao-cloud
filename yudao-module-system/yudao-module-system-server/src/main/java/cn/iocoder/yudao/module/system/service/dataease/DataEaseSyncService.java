@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.system.service.dataease;
 
+import cn.iocoder.yudao.module.system.controller.admin.dataease.vo.DataEaseSysVariablesSyncReqVO;
 import cn.iocoder.yudao.module.system.service.dataease.dto.DataEaseSyncRespDTO;
 
 import java.util.Map;
@@ -25,7 +26,7 @@ public interface DataEaseSyncService {
     DataEaseSyncRespDTO checkIntegration();
 
     /**
-     * 同步数据权限所需的 4 个系统变量到 DataEase（dept_id、data_scope、data_scope_dept_ids、user_id）
+     * 同步系统变量到 DataEase。支持自定义变量列表，reqVO 为 null 或 variables 为空时使用默认变量。
      */
-    Map<String, Object> syncSystemVariables();
+    Map<String, Object> syncSystemVariables(DataEaseSysVariablesSyncReqVO reqVO);
 }

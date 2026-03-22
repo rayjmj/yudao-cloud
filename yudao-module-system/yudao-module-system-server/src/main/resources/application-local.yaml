@@ -213,7 +213,7 @@ yudao:
     # 嵌入式：chart-view 用 9080；数字大屏用 screen-base-url（8100 原生路径）
     embed:
       base-url: 'http://localhost:9080'
-      screen-base-url: 'http://localhost:8100'
+      screen-base-url: 'http://localhost:9080'
     # 原生模式（逐条 org/user create）：在 DataEase 系统 API 页面创建 API Key 获取
     access-key: ${YUDAO_DATAEASE_ACCESS_KEY:wDa7AnghajelnRSX}
     secret-key: ${YUDAO_DATAEASE_SECRET_KEY:3O6gvY6GMmesOIW0}
