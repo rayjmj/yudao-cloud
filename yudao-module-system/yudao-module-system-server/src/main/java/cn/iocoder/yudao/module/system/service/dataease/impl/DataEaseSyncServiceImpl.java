@@ -203,18 +203,20 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
         if (reqVO != null && reqVO.getVariables() != null && !reqVO.getVariables().isEmpty()) {
             varSpecs = reqVO.getVariables().stream()
                     .filter(v -> v.getName() != null && !v.getName().trim().isEmpty())
-                    .map(v -> new DataEaseNativeSyncHelper.VariableSpec(v.getName().trim(), v.getDefaultValue()))
+                    .map(v -> new DataEaseNativeSyncHelper.VariableSpec(v.getName().trim(), v.getType(), v.getDefaultValue()))
                     .toList();
         }
         Map<String, String> created = new HashMap<>();
-        List<String> existing = new ArrayList<>();
+        Map<String, String> existingWithId = new HashMap<>();
+        List<String> existingNoId = new ArrayList<>();
         for (Map.Entry<String, String> e : dataEaseNativeSyncHelper.syncSystemVariables(varSpecs).entrySet()) {
             if (e.getValue() != null) {
                 created.put(e.getKey(), e.getValue());
             } else {
-                existing.add(e.getKey());
+                existingNoId.add(e.getKey());
             }
         }
+        // 所有有 ID 的变量（新建+已存在回填）都保存到数据库
         if (!created.isEmpty()) {
             dataEaseDataFilterService.saveVariableIds(created);
         }
@@ -226,21 +228,21 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
                 dataEaseNativeSyncHelper.fillVariableValues(toFill);
             }
         }
-        boolean anyOk = !created.isEmpty() || !existing.isEmpty();
+        boolean anyOk = !created.isEmpty() || !existingNoId.isEmpty();
         result.put("success", anyOk);
         result.put("createdVariableIds", created);
-        result.put("existingVariableNames", existing);
+        result.put("existingVariableNames", existingNoId);
         StringBuilder msg = new StringBuilder();
         if (!created.isEmpty()) {
-            msg.append("已创建：").append(String.join("、", created.keySet()));
-            msg.append("，已自动写入数据库，全量同步将直接使用，无需改 yaml。");
+            msg.append("已同步：").append(String.join("、", created.keySet()));
+            msg.append("，变量 ID 已自动写入数据库，全量同步将直接使用。");
         }
-        if (!existing.isEmpty()) {
+        if (!existingNoId.isEmpty()) {
             if (msg.length() > 0) msg.append(" ");
-            msg.append("已存在：").append(String.join("、", existing));
-            msg.append("。若编辑页空白：删除 DataEase 中此 4 个变量后重新同步即可。");
+            msg.append("未获取到 ID：").append(String.join("、", existingNoId));
+            msg.append("。请在 DataEase 系统变量页面手动查看 ID。");
         }
-        if (created.isEmpty() && existing.isEmpty()) {
+        if (created.isEmpty() && existingNoId.isEmpty()) {
             msg.append("全部变量创建失败，请检查 DataEase 连通性。");
         } else if (msg.length() == 0) {
             msg.append("系统变量同步完成。");

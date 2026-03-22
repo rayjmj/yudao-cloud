@@ -283,8 +283,9 @@ public class DataEaseNativeSyncHelper {
 
     /**
      * 变量规格：由前端传入的自定义变量定义
+     * @param type text/num/time，默认 text
      */
-    public record VariableSpec(String name, String defaultValue) {}
+    public record VariableSpec(String name, String type, String defaultValue) {}
 
     /** 默认的 4 个系统变量规格 */
     private static final List<Map<String, Object>> DEFAULT_VAR_SPECS = List.of(
@@ -303,20 +304,23 @@ public class DataEaseNativeSyncHelper {
 
         List<Map<String, Object>> specs;
         if (customSpecs != null && !customSpecs.isEmpty()) {
-            // 使用前端传入的自定义变量列表
             specs = new ArrayList<>();
             for (VariableSpec vs : customSpecs) {
                 String defVal = StrUtil.blankToDefault(vs.defaultValue(), "");
-                // 尝试判断是否为数值型：默认值可解析为数字则用 num，否则用 text
-                if (isNumeric(defVal) || defVal.isEmpty()) {
-                    specs.add(buildVarSpecText(vs.name(), defVal.isEmpty() ? "-" : defVal));
-                } else {
-                    specs.add(buildVarSpecText(vs.name(), defVal));
+                String type = StrUtil.blankToDefault(vs.type(), "text");
+                switch (type) {
+                    case "num" -> specs.add(buildVarSpec(vs.name(), defVal.isEmpty() ? "0" : defVal, 0, 999999999));
+                    case "time" -> specs.add(buildVarSpecTime(vs.name()));
+                    default -> specs.add(buildVarSpecText(vs.name(), defVal.isEmpty() ? "-" : defVal));
                 }
             }
         } else {
             specs = new ArrayList<>(DEFAULT_VAR_SPECS);
         }
+
+        // 预先查询已有变量，建立 name -> id 映射，用于已存在变量的 ID 回填
+        Map<String, String> existingVarIds = queryExistingVariableIds();
+
         Map<String, String> result = new HashMap<>();
         String url = joinUrl(getApiBaseUrl(), PATH_SYS_VARIABLE_CREATE);
         for (Map<String, Object> spec : specs) {
@@ -329,8 +333,10 @@ public class DataEaseNativeSyncHelper {
                     if (json != null) {
                         Object code = json.get("code");
                         if (code != null && "40001".equals(String.valueOf(code))) {
-                            log.info("[DataEaseNativeSync] sysVariable {} 已存在", name);
-                            result.put(name, null);
+                            // 变量已存在，从预查询结果中获取 ID
+                            String existingId = existingVarIds.get(name);
+                            log.info("[DataEaseNativeSync] sysVariable {} 已存在, id={}", name, existingId);
+                            result.put(name, existingId); // 非 null 时可回写数据库
                             continue;
                         }
                         if ("0".equals(String.valueOf(code)) || code == null) {
@@ -517,6 +523,37 @@ public class DataEaseNativeSyncHelper {
             }
         }
         return out;
+    }
+
+    /**
+     * 查询 DataEase 已有的系统变量，返回 name -> id 映射
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, String> queryExistingVariableIds() {
+        Map<String, String> map = new HashMap<>();
+        try {
+            String url = joinUrl(getApiBaseUrl(), "/de2api/sysVariable/query");
+            Map<String, Object> body = new HashMap<>();
+            body.put("keyword", "");
+            ResponseEntity<String> resp = exchangePost(url, body);
+            if (resp.getStatusCode().is2xxSuccessful() && StrUtil.isNotBlank(resp.getBody())) {
+                var json = JsonUtils.parseObject(resp.getBody(), Map.class);
+                if (json != null && json.get("data") instanceof List) {
+                    List<Map<String, Object>> vars = (List<Map<String, Object>>) json.get("data");
+                    for (Map<String, Object> v : vars) {
+                        String name = v.get("name") != null ? v.get("name").toString() : null;
+                        String id = v.get("id") != null ? v.get("id").toString() : null;
+                        if (StrUtil.isNotBlank(name) && StrUtil.isNotBlank(id)) {
+                            map.put(name, id);
+                        }
+                    }
+                }
+            }
+            log.info("[DataEaseNativeSync] queryExistingVariableIds found {} variables: {}", map.size(), map.keySet());
+        } catch (Exception e) {
+            log.warn("[DataEaseNativeSync] queryExistingVariableIds failed: {}", e.getMessage());
+        }
+        return map;
     }
 
     private static boolean isNumeric(String str) {

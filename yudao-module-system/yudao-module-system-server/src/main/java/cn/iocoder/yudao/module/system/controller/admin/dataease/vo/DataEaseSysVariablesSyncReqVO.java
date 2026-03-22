@@ -18,6 +18,9 @@ public class DataEaseSysVariablesSyncReqVO {
         @Schema(description = "变量名", requiredMode = Schema.RequiredMode.REQUIRED, example = "dept_id")
         private String name;
 
+        @Schema(description = "变量类型：text/num/time", example = "num")
+        private String type;
+
         @Schema(description = "默认值", example = "0")
         private String defaultValue;
     }
