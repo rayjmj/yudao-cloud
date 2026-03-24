@@ -48,6 +48,9 @@ public class CloudShareRespVO {
     @Schema(description = "状态：1-正常 2-已过期 3-已取消", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
+    @Schema(description = "空间类型：1-个人 2-部门 3-企业", example = "1")
+    private Integer spaceType;
+
     @Schema(description = "创建者ID", example = "1")
     private Long creatorUserId;
 

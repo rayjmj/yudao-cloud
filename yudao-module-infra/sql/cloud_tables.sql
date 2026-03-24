@@ -81,6 +81,7 @@ CREATE TABLE `infra_cloud_share` (
     `download_count` int DEFAULT 0 COMMENT '下载次数',
     `max_download_count` int DEFAULT NULL COMMENT '最大下载次数，null表示不限制',
     `status` tinyint NOT NULL DEFAULT 1 COMMENT '状态：1-正常 2-已过期 3-已取消',
+    `space_type` tinyint DEFAULT NULL COMMENT '空间类型：1-个人 2-部门 3-企业',
     `creator_user_id` bigint DEFAULT NULL COMMENT '创建者ID',
     `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
     `creator` varchar(64) DEFAULT '' COMMENT '创建者',

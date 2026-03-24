@@ -85,6 +85,13 @@ public class CloudShareDO extends BaseDO {
     private Integer status;
 
     /**
+     * 空间类型：1-个人 2-部门 3-企业
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.infra.enums.CloudSpaceTypeEnum}
+     */
+    private Integer spaceType;
+
+    /**
      * 创建者ID
      */
     private Long creatorUserId;

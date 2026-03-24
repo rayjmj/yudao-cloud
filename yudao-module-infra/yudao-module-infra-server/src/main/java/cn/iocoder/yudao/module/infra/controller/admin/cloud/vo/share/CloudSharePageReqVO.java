@@ -20,4 +20,7 @@ public class CloudSharePageReqVO extends PageParam {
     @Schema(description = "资源名称，模糊匹配", example = "项目")
     private String resourceName;
 
+    @Schema(description = "空间类型：1-个人 2-部门 3-企业", example = "1")
+    private Integer spaceType;
+
 }

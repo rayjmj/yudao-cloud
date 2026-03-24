@@ -63,6 +63,7 @@ public interface CloudShareMapper extends BaseMapperX<CloudShareDO> {
      * 分页查询用户分享
      */
     default PageResult<CloudShareDO> selectPageByCreator(Long creatorUserId, Integer status,
+                                                          Integer spaceType,
                                                           Integer pageNo, Integer pageSize) {
         return selectPage(new cn.iocoder.yudao.framework.common.pojo.PageParam() {{
             setPageNo(pageNo);
@@ -70,6 +71,7 @@ public interface CloudShareMapper extends BaseMapperX<CloudShareDO> {
         }}, new LambdaQueryWrapperX<CloudShareDO>()
                 .eq(CloudShareDO::getCreatorUserId, creatorUserId)
                 .eqIfPresent(CloudShareDO::getStatus, status)
+                .eqIfPresent(CloudShareDO::getSpaceType, spaceType)
                 .orderByDesc(CloudShareDO::getId));
     }
 

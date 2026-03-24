@@ -54,12 +54,14 @@ public class CloudShareServiceImpl implements CloudShareService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createShare(CloudShareSaveReqVO createReqVO, Long userId) {
-        // 1. 获取资源名称
+        // 1. 获取资源名称和空间类型
         String resourceName = getResourceName(createReqVO.getResourceType(), createReqVO.getResourceId());
+        Integer spaceType = getResourceSpaceType(createReqVO.getResourceType(), createReqVO.getResourceId());
 
         // 2. 创建分享
         CloudShareDO share = BeanUtils.toBean(createReqVO, CloudShareDO.class);
         share.setResourceName(resourceName);
+        share.setSpaceType(spaceType);
         share.setShareCode(generateShareCode());
         share.setViewCount(0);
         share.setDownloadCount(0);
@@ -143,6 +145,7 @@ public class CloudShareServiceImpl implements CloudShareService {
     @Override
     public PageResult<CloudShareDO> getSharePage(CloudSharePageReqVO pageReqVO, Long userId) {
         return cloudShareMapper.selectPageByCreator(userId, pageReqVO.getStatus(),
+                pageReqVO.getSpaceType(),
                 pageReqVO.getPageNo(), pageReqVO.getPageSize());
     }
 
@@ -310,6 +313,16 @@ public class CloudShareServiceImpl implements CloudShareService {
         } else {
             CloudFolderDO folder = cloudFolderMapper.selectById(resourceId);
             return folder != null ? folder.getName() : "";
+        }
+    }
+
+    private Integer getResourceSpaceType(Integer resourceType, Long resourceId) {
+        if (CloudResourceTypeEnum.FILE.getType().equals(resourceType)) {
+            CloudFileDO file = cloudFileMapper.selectById(resourceId);
+            return file != null ? file.getSpaceType() : null;
+        } else {
+            CloudFolderDO folder = cloudFolderMapper.selectById(resourceId);
+            return folder != null ? folder.getSpaceType() : null;
         }
     }
 
