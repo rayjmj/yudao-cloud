@@ -22,6 +22,8 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 
 import java.net.URI;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
@@ -79,8 +81,8 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
                 .build();
         // 上传文件
         client.putObject(putRequest, RequestBody.fromBytes(content));
-        // 拼接返回路径
-        return presignGetUrl(path, null);
+        // 拼接返回路径（返回干净的 URL，不做签名；签名在访问时按需生成）
+        return config.getDomain() + "/" + path;
     }
 
     @Override
@@ -125,6 +127,8 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
             path = StrUtil.removePrefix(path, config.getDomain() + "/");
         }
         path = HttpUtils.removeUrlQuery(path);
+        // URL 解码：避免已编码的中文路径（如 %E6%A6%82）被 presigner 二次编码为 %25E6%25A6%2582
+        path = URLDecoder.decode(path, StandardCharsets.UTF_8);
 
         // 2.1 情况一：公开访问：无需签名
         // 考虑到老版本的兼容，所以必须是 config.getEnablePublicAccess() 为 false 时，才进行签名

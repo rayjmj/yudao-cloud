@@ -1765,6 +1765,8 @@ public class RocketChatServiceImpl implements RocketChatService {
     @Override
     public Object getMessageReadReceipts(Long yudaoUserId, Integer userType, String messageId) {
         if (StrUtil.isBlank(messageId)) return null;
+        // 撤回消息的占位 ID 在 RocketChat 中不存在，跳过查询
+        if (messageId.startsWith("recall_")) return null;
         CachedReadReceipts cached = readReceiptsCache.get(messageId);
         if (cached != null) {
             long ageMs = System.currentTimeMillis() - cached.cachedAt;

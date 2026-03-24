@@ -14,8 +14,10 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +28,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -41,6 +44,13 @@ public class CloudFileController {
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Value("${yudao.cloud.preview.kkfileview-url:}")
+    private String kkfileviewUrl;
+
+    /** 后端地址（供 kkFileView Docker 容器回调下载文件用），例如 http://host.docker.internal:48080/admin-api */
+    @Value("${yudao.cloud.preview.backend-url:}")
+    private String previewBackendUrl;
 
     /**
      * 获取当前用户的部门ID
@@ -217,8 +227,9 @@ public class CloudFileController {
 
         HttpURLConnection connection = null;
         try {
-            // 请求远程文件
-            URL url = new URL(file.getUrl());
+            // 使用预签名URL（解决对象存储鉴权问题）
+            String signedUrl = cloudFileService.getDownloadUrl(id);
+            URL url = new URL(signedUrl);
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(10000);
@@ -249,6 +260,89 @@ public class CloudFileController {
             response.setHeader("Content-Disposition", "attachment; filename=\"" + encodedFilename + "\"; filename*=UTF-8''" + encodedFilename);
 
             // 流式传输文件内容
+            try (InputStream inputStream = connection.getInputStream();
+                 OutputStream outputStream = response.getOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                }
+                outputStream.flush();
+            }
+        } catch (Exception e) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    @GetMapping("/preview-url/{id}")
+    @Operation(summary = "获取文件预览URL（kkFileView）")
+    @Parameter(name = "id", description = "文件ID", required = true)
+    @PreAuthorize("@ss.hasPermission('infra:cloud:file:query')")
+    public CommonResult<String> getPreviewUrl(@PathVariable("id") Long id) {
+        CloudFileDO file = cloudFileService.getFile(id);
+        if (file == null || file.getUrl() == null) {
+            return success(null);
+        }
+        if (kkfileviewUrl == null || kkfileviewUrl.isEmpty()) {
+            return success(null);
+        }
+        // 使用后端代理下载地址，避免对象存储鉴权问题
+        // kkFileView Docker 容器通过 previewBackendUrl 回调后端下载文件
+        String backendBase = (previewBackendUrl != null && !previewBackendUrl.isEmpty())
+                ? previewBackendUrl
+                : "http://host.docker.internal:48080/admin-api";
+        String fileUrl = backendBase + "/infra/cloud/file/preview-download/" + id;
+        String fullUrl = fileUrl + "?fullfilename=" + URLEncoder.encode(file.getName(), StandardCharsets.UTF_8);
+        // kkFileView 要求 URL 先 Base64 编码再 URL 编码
+        String base64Url = Base64.getEncoder().encodeToString(fullUrl.getBytes(StandardCharsets.UTF_8));
+        String encodedUrl = URLEncoder.encode(base64Url, StandardCharsets.UTF_8);
+        return success(kkfileviewUrl + "/onlinePreview?url=" + encodedUrl);
+    }
+
+    @GetMapping("/preview-download/{id}")
+    @Operation(summary = "预览用文件下载（kkFileView 专用，无需认证）")
+    @Parameter(name = "id", description = "文件ID", required = true)
+    @PermitAll
+    public void previewDownloadFile(@PathVariable("id") Long id, HttpServletResponse response) {
+        CloudFileDO file = cloudFileService.getFile(id);
+        if (file == null || file.getUrl() == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
+        // 使用预签名URL（解决对象存储鉴权问题）
+        String signedUrl = cloudFileService.getDownloadUrl(id);
+
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(signedUrl);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(120000);
+
+            int responseCode = connection.getResponseCode();
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                response.setStatus(responseCode);
+                return;
+            }
+
+            String contentType = connection.getContentType();
+            response.setContentType(contentType != null ? contentType : "application/octet-stream");
+
+            int contentLength = connection.getContentLength();
+            if (contentLength > 0) {
+                response.setContentLength(contentLength);
+            }
+
+            String encodedFilename = URLEncoder.encode(file.getName(), StandardCharsets.UTF_8).replace("+", "%20");
+            response.setHeader("Content-Disposition",
+                    "inline; filename=\"" + encodedFilename + "\"; filename*=UTF-8''" + encodedFilename);
+
             try (InputStream inputStream = connection.getInputStream();
                  OutputStream outputStream = response.getOutputStream()) {
                 byte[] buffer = new byte[8192];

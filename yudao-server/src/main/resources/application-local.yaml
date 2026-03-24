@@ -206,6 +206,10 @@ yudao:
     order-notify-url: http://yunai.natapp1.cc/admin-api/pay/notify/order # 支付渠道的【支付】回调地址
     refund-notify-url: http://yunai.natapp1.cc/admin-api/pay/notify/refund # 支付渠道的【退款】回调地址
     transfer-notify-url: http://yunai.natapp1.cc/admin-api/pay/notify/transfer # 支付渠道的【转账】回调地址
+  cloud:
+    preview:
+      kkfileview-url: http://192.168.31.143:8012 # kkFileView 文档预览服务地址（使用 LAN IP 以便 App 可访问）
+      backend-url: http://host.docker.internal:48080/admin-api # 后端地址（供 kkFileView Docker 容器回调下载文件）
   access-log: # 访问日志的配置项
     enable: false
   demo: false # 关闭演示模式
