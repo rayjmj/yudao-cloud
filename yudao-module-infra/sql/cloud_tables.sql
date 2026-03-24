@@ -116,3 +116,26 @@ CREATE TABLE `infra_cloud_folder_permission` (
     KEY `idx_folder_id` (`folder_id`),
     KEY `idx_target` (`target_type`, `target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='云盘文件夹权限表';
+
+-- ----------------------------
+-- 云盘传输记录表
+-- ----------------------------
+DROP TABLE IF EXISTS `infra_cloud_transfer_record`;
+CREATE TABLE `infra_cloud_transfer_record` (
+    `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+    `type` tinyint NOT NULL COMMENT '传输类型：1-下载 2-上传',
+    `file_id` bigint DEFAULT NULL COMMENT '云盘文件ID',
+    `file_name` varchar(255) NOT NULL COMMENT '文件名',
+    `file_size` bigint DEFAULT NULL COMMENT '文件大小（字节）',
+    `status` tinyint NOT NULL COMMENT '状态：1-进行中 2-成功 3-失败',
+    `error_msg` varchar(500) DEFAULT NULL COMMENT '错误信息',
+    `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+    `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+    `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+    `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+    PRIMARY KEY (`id`),
+    KEY `idx_creator` (`creator`),
+    KEY `idx_type` (`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='云盘传输记录表';
