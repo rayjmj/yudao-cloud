@@ -386,6 +386,33 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
+    public String refreshMeetingToken(Long meetingId, Long userId) {
+        SystemMeetingDO meeting = getMeetingOrThrow(meetingId);
+        if ("CANCELLED".equals(meeting.getStatus())) {
+            throw exception(ErrorCodeConstants.MEETING_ALREADY_CANCELLED);
+        }
+
+        SystemMeetingParticipantDO participant = participantMapper.selectByMeetingIdAndUserId(meetingId, userId);
+        if (participant == null) {
+            throw exception(ErrorCodeConstants.MEETING_NOT_PARTICIPANT);
+        }
+
+        // 仅生成新 Token，不修改会议/参与者状态
+        String identity = "admin:" + userId;
+        String token = liveKitTokenService.createJoinToken(
+                meeting.getRoomName(),
+                identity,
+                4 * 60 * 60,
+                true,
+                true,
+                true
+        );
+
+        log.info("[Meeting] token refreshed meetingId={} userId={} room={}", meetingId, userId, meeting.getRoomName());
+        return token;
+    }
+
+    @Override
     public void saveTranscription(Long meetingId, Long speakerId, String speakerName, String language,
                                   LocalDateTime startTime, LocalDateTime endTime,
                                   String textOriginal, String textMainLang, Integer segmentIndex, String extra) {

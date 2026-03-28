@@ -41,6 +41,15 @@ public interface MeetingService {
 
     String generateMeetingToken(Long meetingId, Long userId, String languagePref);
 
+    /**
+     * 刷新会议 Token（已在会议中的参与者续期 Token，不修改会议/参与者状态）
+     *
+     * @param meetingId 会议ID
+     * @param userId    当前用户ID
+     * @return 新的 LiveKit JWT Token
+     */
+    String refreshMeetingToken(Long meetingId, Long userId);
+
     void saveTranscription(Long meetingId, Long speakerId, String speakerName, String language,
                            java.time.LocalDateTime startTime, java.time.LocalDateTime endTime,
                            String textOriginal, String textMainLang, Integer segmentIndex, String extra);

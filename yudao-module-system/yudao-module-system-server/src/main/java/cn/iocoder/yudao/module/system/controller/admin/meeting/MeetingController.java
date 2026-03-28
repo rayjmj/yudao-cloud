@@ -177,6 +177,22 @@ public class MeetingController {
         return success(resp);
     }
 
+    @PostMapping("/refresh-token")
+    @Operation(summary = "刷新入会 token（长会议续期，不修改会议/参与者状态）")
+    public CommonResult<MeetingTokenRespVO> refreshMeetingToken(
+            @RequestParam("id") Long id,
+            @RequestBody(required = false) MeetingTokenReqVO reqVO) {
+        String token = meetingService.refreshMeetingToken(id, getLoginUserId());
+        SystemMeetingDO meeting = meetingService.getMeeting(id);
+
+        MeetingTokenRespVO resp = new MeetingTokenRespVO();
+        resp.setMeetingId(id);
+        resp.setRoomName(meeting.getRoomName());
+        resp.setToken(token);
+        resp.setServerUrl(liveKitProperties.getServerUrl());
+        return success(resp);
+    }
+
     @PostMapping("/transcription/callback")
     @Operation(summary = "接收转写回调")
     public CommonResult<Boolean> transcriptionCallback(

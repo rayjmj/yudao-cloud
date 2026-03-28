@@ -4,9 +4,12 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.system.controller.admin.im.vo.*;
 import cn.iocoder.yudao.module.system.dal.dataobject.im.SystemImCallDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.framework.livekit.config.LiveKitProperties;
 import cn.iocoder.yudao.module.system.service.im.ImCallService;
 import cn.iocoder.yudao.module.system.service.livekit.LiveKitTokenService;
+import cn.iocoder.yudao.module.system.service.user.AdminUserService;
+import cn.hutool.core.util.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -14,6 +17,7 @@ import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -45,6 +49,9 @@ public class ImCallController {
 
     @Resource
     private LiveKitProperties liveKitProperties;
+
+    @Resource
+    private AdminUserService adminUserService;
 
     @PostMapping("/start")
     @Operation(summary = "发起 1v1 通话（语音/视频）")
@@ -122,6 +129,30 @@ public class ImCallController {
         Long tenantId = TenantContextHolder.getTenantId();
         List<SystemImCallDO> list = imCallService.getCallHistory(conversationId, tenantId, limit);
         return success(list);
+    }
+
+    @GetMapping("/pending")
+    @Operation(summary = "获取当前用户的待接来电（WebSocket 断开时轮询降级用）")
+    public CommonResult<List<ImCallPendingRespVO>> pending() {
+        Long userId = getLoginUserId();
+        Long tenantId = TenantContextHolder.getTenantId();
+        List<SystemImCallDO> calls = imCallService.getPendingCalls(userId, tenantId);
+        List<ImCallPendingRespVO> result = new ArrayList<>(calls.size());
+        for (SystemImCallDO call : calls) {
+            ImCallPendingRespVO vo = new ImCallPendingRespVO();
+            vo.setCallId(call.getId());
+            vo.setRoomName(call.getRoomName());
+            vo.setMode(call.getMode());
+            vo.setCallerId(call.getCallerId());
+            vo.setConversationId(call.getConversationId());
+            // 查主叫姓名
+            AdminUserDO caller = adminUserService.getUser(call.getCallerId());
+            vo.setCallerName(caller != null
+                    ? StrUtil.blankToDefault(caller.getNickname(), caller.getUsername())
+                    : "User" + call.getCallerId());
+            result.add(vo);
+        }
+        return success(result);
     }
 }
 

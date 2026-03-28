@@ -296,5 +296,10 @@ public class ImCallServiceImpl implements ImCallService {
         }
         return count;
     }
+
+    @Override
+    public List<SystemImCallDO> getPendingCalls(Long userId, Long tenantId) {
+        return imCallMapper.selectPendingCalls(userId, tenantId);
+    }
 }
 

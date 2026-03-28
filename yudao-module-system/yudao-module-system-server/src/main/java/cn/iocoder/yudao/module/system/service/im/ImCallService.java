@@ -76,5 +76,14 @@ public interface ImCallService {
      * @return 处理的通话数量
      */
     int processCallTimeout(int timeoutSeconds);
+
+    /**
+     * 获取当前用户的待接来电列表（状态为 RINGING 且 calleeId = userId）
+     *
+     * @param userId   当前登录用户ID
+     * @param tenantId 租户ID
+     * @return RINGING 状态的通话记录
+     */
+    List<SystemImCallDO> getPendingCalls(Long userId, Long tenantId);
 }
 

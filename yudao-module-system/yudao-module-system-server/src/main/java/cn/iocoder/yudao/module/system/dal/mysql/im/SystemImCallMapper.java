@@ -54,5 +54,20 @@ public interface SystemImCallMapper extends BaseMapperX<SystemImCallDO> {
                 .eqIfPresent(SystemImCallDO::getTenantId, tenantId)
                 .lt(SystemImCallDO::getCreateTime, beforeTime));
     }
+
+    /**
+     * 查询指定用户的待接来电（状态为 RINGING 且 calleeId 匹配）
+     *
+     * @param calleeId 被叫用户ID
+     * @param tenantId 租户ID
+     */
+    default List<SystemImCallDO> selectPendingCalls(Long calleeId, Long tenantId) {
+        return selectList(new LambdaQueryWrapperX<SystemImCallDO>()
+                .eq(SystemImCallDO::getStatus, "RINGING")
+                .eq(SystemImCallDO::getCalleeId, calleeId)
+                .eqIfPresent(SystemImCallDO::getTenantId, tenantId)
+                .orderByDesc(SystemImCallDO::getCreateTime)
+                .last("LIMIT 10"));
+    }
 }
 
