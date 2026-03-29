@@ -230,7 +230,7 @@ public class BpmSimpleModelNodeVO {
     @Valid
     public static class OperationButtonSetting {
 
-        // TODO @jason：是不是按钮的标识？id 会和数据库的 id 自增有点模糊，key 标识会更合理一点点哈。
+
         @Schema(description = "按钮 Id", example = "1")
         private Integer id;
 

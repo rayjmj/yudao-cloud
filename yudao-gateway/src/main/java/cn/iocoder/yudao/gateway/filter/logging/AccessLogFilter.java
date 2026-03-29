@@ -70,7 +70,7 @@ public class AccessLogFilter implements GlobalFilter, Ordered {
         // log.info("[writeAccessLog][日志内容：{}]", JsonUtils.toJsonString(gatewayLog));
 
         // 方式二：调用远程服务，记录到数据库中
-        // TODO Itabashi：暂未实现
+
 
         // 方式三：打印到控制台，方便排查错误
         try {
@@ -109,7 +109,7 @@ public class AccessLogFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         // 将 Request 中可以直接获取到的参数，设置到网关日志
         ServerHttpRequest request = exchange.getRequest();
-        // TODO traceId
+
         AccessLog gatewayLog = new AccessLog();
         gatewayLog.setRoute(WebFrameworkUtils.getGatewayRoute(exchange));
         gatewayLog.setSchema(request.getURI().getScheme());
@@ -237,7 +237,7 @@ public class AccessLogFilter implements GlobalFilter, Ordered {
                 if (contentLength > 0) {
                     httpHeaders.setContentLength(contentLength);
                 } else {
-                    // TODO: this causes a 'HTTP/1.1 411 Length Required' // on
+
                     // httpbin.org
                     httpHeaders.set(HttpHeaders.TRANSFER_ENCODING, "chunked");
                 }

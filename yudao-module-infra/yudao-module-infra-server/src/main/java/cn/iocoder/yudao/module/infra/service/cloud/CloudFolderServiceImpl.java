@@ -102,20 +102,23 @@ public class CloudFolderServiceImpl implements CloudFolderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateFolder(CloudFolderSaveReqVO updateReqVO) {
         // 1. 校验存在
         CloudFolderDO existFolder = validateFolderExists(updateReqVO.getId());
 
         // 2. 更新文件夹
         CloudFolderDO updateObj = BeanUtils.toBean(updateReqVO, CloudFolderDO.class);
-        
-        // 3. 如果名称变更，需要更新路径
+
+        // 3. 如果名称变更，需要更新自身及所有子文件夹的路径
         if (!Objects.equals(existFolder.getName(), updateReqVO.getName())) {
-            String newPath = existFolder.getPath().substring(0, existFolder.getPath().lastIndexOf("/") + 1) + updateReqVO.getName();
+            String oldPath = existFolder.getPath();
+            String newPath = oldPath.substring(0, oldPath.lastIndexOf("/") + 1) + updateReqVO.getName();
             updateObj.setPath(newPath);
-            // TODO: 需要更新所有子文件夹的路径
+            // 递归更新所有子文件夹的路径
+            updateChildFolderPaths(existFolder.getId(), oldPath, newPath);
         }
-        
+
         cloudFolderMapper.updateById(updateObj);
     }
 
@@ -176,13 +179,13 @@ public class CloudFolderServiceImpl implements CloudFolderService {
         // 1. 校验存在
         validateFolderExists(id);
 
-        // 2. 删除子文件夹和文件
-        // TODO: 递归删除子内容
+        // 2. 递归删除所有子文件夹和子文件
+        recursiveDeleteFolderContent(id);
 
         // 3. 删除权限配置
         cloudPermissionService.deletePermissionsByFolder(id);
 
-        // 4. 彻底删除
+        // 4. 彻底删除当前文件夹
         cloudFolderMapper.deleteById(id);
     }
 
@@ -305,6 +308,24 @@ public class CloudFolderServiceImpl implements CloudFolderService {
         }
     }
 
+    /**
+     * 递归删除文件夹下的所有子文件夹和文件
+     */
+    private void recursiveDeleteFolderContent(Long folderId) {
+        // 1. 递归删除子文件夹
+        List<CloudFolderDO> childFolders = cloudFolderMapper.selectByParentId(folderId, null, null, null, null);
+        for (CloudFolderDO child : childFolders) {
+            recursiveDeleteFolderContent(child.getId());
+            cloudPermissionService.deletePermissionsByFolder(child.getId());
+            cloudFolderMapper.deleteById(child.getId());
+        }
+        // 2. 删除当前文件夹下的文件
+        List<CloudFileDO> files = cloudFileMapper.selectByFolderId(folderId, null);
+        for (CloudFileDO file : files) {
+            cloudFileMapper.deleteById(file.getId());
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long copyFolder(Long id, Long targetFolderId, Long userId) {
@@ -320,9 +341,27 @@ public class CloudFolderServiceImpl implements CloudFolderService {
         createReqVO.setPermission(folder.getPermission());
         createReqVO.setSort(folder.getSort());
 
-        return createFolder(createReqVO, userId);
+        Long newFolderId = createFolder(createReqVO, userId);
 
-        // TODO: 递归复制子文件夹和文件
+        // 3. 递归复制子文件夹
+        List<CloudFolderDO> childFolders = cloudFolderMapper.selectByParentId(id, null, null, null, false);
+        for (CloudFolderDO child : childFolders) {
+            copyFolder(child.getId(), newFolderId, userId);
+        }
+
+        // 4. 复制当前文件夹下的文件
+        List<CloudFileDO> childFiles = cloudFileMapper.selectByFolderId(id, false);
+        for (CloudFileDO file : childFiles) {
+            CloudFileDO newFile = BeanUtils.toBean(file, CloudFileDO.class);
+            newFile.setId(null);
+            newFile.setFolderId(newFolderId);
+            newFile.setUserId(userId);
+            newFile.setCreateTime(null);
+            newFile.setUpdateTime(null);
+            cloudFileMapper.insert(newFile);
+        }
+
+        return newFolderId;
     }
 
     @Override

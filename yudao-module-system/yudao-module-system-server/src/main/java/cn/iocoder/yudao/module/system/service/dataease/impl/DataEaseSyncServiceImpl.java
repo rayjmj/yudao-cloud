@@ -84,7 +84,7 @@ public class DataEaseSyncServiceImpl implements DataEaseSyncService {
         List<DataEaseOrgMappingDO> orgMappings = dataEaseMappingService.getOrgMappings();
         if (orgMappings == null || orgMappings.isEmpty()) {
             DataEaseSyncRespDTO fail = buildBase("full", false);
-            fail.setMessage("同步失败：请先在「BI 管理 → 映射管理」中配置至少一条部门映射（芋道部门 → DataEase 组织）。DataEase 默认组织 ID 一般为 1。");
+            fail.setMessage("同步失败：请先在「BI 管理 → 映射管理」中配置至少一条部门映射（部门 → DataEase 组织）。DataEase 默认组织 ID 一般为 1。");
             fail.setSyncedDepts(0);
             fail.setSyncedRoles(0);
             fail.setSyncedUsers(0);

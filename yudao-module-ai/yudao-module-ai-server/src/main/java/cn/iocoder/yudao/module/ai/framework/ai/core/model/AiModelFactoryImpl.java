@@ -368,7 +368,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 可参考 {@link QianFanChatAutoConfiguration} 的 qianFanChatModel 方法
      */
     private static QianFanChatModel buildYiYanChatModel(String key) {
-        // TODO spring ai qianfan 有 bug，无法使用 https://github.com/spring-ai-community/qianfan/issues/6
+
         List<String> keys = StrUtil.split(key, '|');
         Assert.equals(keys.size(), 2, "YiYanChatClient 的密钥需要 (appKey|secretKey) 格式");
         String appKey = keys.get(0);
@@ -381,7 +381,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 可参考 {@link QianFanEmbeddingAutoConfiguration} 的 qianFanImageModel 方法
      */
     private QianFanImageModel buildQianFanImageModel(String key) {
-        // TODO spring ai qianfan 有 bug，无法使用 https://github.com/spring-ai-community/qianfan/issues/6
+
         List<String> keys = StrUtil.split(key, '|');
         Assert.equals(keys.size(), 2, "YiYanChatClient 的密钥需要 (appKey|secretKey) 格式");
         String appKey = keys.get(0);
@@ -514,7 +514,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 可参考 {@link AzureOpenAiChatAutoConfiguration}
      */
     private static AzureOpenAiChatModel buildAzureOpenAiChatModel(String apiKey, String url) {
-        // TODO 使用前，请测试，暂时没密钥！！！
+
         OpenAIClientBuilder openAIClientBuilder = new OpenAIClientBuilder()
                 .endpoint(url).credential(new KeyCredential(apiKey));
         return AzureOpenAiChatModel.builder()
@@ -652,7 +652,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 可参考 {@link AzureOpenAiEmbeddingAutoConfiguration} 的 azureOpenAiEmbeddingModel 方法
      */
     private AzureOpenAiEmbeddingModel buildAzureOpenAiEmbeddingModel(String apiKey, String url, String model) {
-        // TODO 手头暂时没密钥，使用建议再测试下
+
         AzureOpenAiEmbeddingAutoConfiguration azureOpenAiAutoConfiguration = new AzureOpenAiEmbeddingAutoConfiguration();
         // 创建 OpenAIClientBuilder 对象
         OpenAIClientBuilder openAIClientBuilder = new OpenAIClientBuilder()

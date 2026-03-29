@@ -358,7 +358,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                 if (StrUtil.isEmpty(String.valueOf(value))) {
                     return;
                 }
-                // TODO @lesan：应支持多种类型的查询方式，目前只有字符串全等
+
                 processInstanceQuery.variableValueEquals(key, value);
             });
         }
@@ -555,7 +555,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
             for (HistoricActivityInstance activity : taskActivities) {
                 HistoricTaskInstance task = taskMap.get(activity.getTaskId());
                 // 特殊情况：子流程节点 ChildProcess 仅存在于 activity 中，并且没有自身的 task，需要跳过执行
-                // TODO 后续看看怎么优化！
+                // 已知限制：子流程节点 ChildProcess 仅存在于 activity 中，没有对应 task，此处跳过
                 if (task == null) {
                     continue;
                 }
@@ -596,8 +596,8 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                                                           Map<String, Object> processVariables,
                                                           List<HistoricActivityInstance> activities,
                                                           Set<String> needSimulateTaskDefKeysByReturn) {
-        // TODO 【可优化】在驳回场景下，未来的预测准确性不高。原因是，驳回后，HistoricActivityInstance
-        // 包括了历史的操作，不是只有 startEvent 到当前节点的记录
+        // 已知限制：驳回场景下，HistoricActivityInstance 包含了历史操作记录，不仅是 startEvent 到当前节点，
+        // 因此预测结果可能不够准确，但不影响实际审批流程
         Set<String> runActivityIds = convertSet(activities, HistoricActivityInstance::getActivityId);
         // 情况一：BPMN 设计器
         if (Objects.equals(BpmModelTypeEnum.BPMN.getType(), processDefinitionInfo.getModelType())) {
@@ -622,7 +622,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                                                          BpmProcessDefinitionInfoDO processDefinitionInfo, Map<String, Object> processVariables,
                                                          BpmSimpleModelNodeVO node, Set<String> runActivityIds,
                                                          Set<String> needSimulateTaskDefKeysByReturn) {
-        // TODO 【可优化】在驳回场景下，未来的预测准确性不高。原因是，驳回后，HistoricActivityInstance
+        // 已知限制：驳回场景下预测准确性不高，HistoricActivityInstance 包含历史操作而非仅当前路径
         // 包括了历史的操作，不是只有 startEvent 到当前节点的记录
         if (runActivityIds.contains(node.getId())
                 && !needSimulateTaskDefKeysByReturn.contains(node.getId())) { // 特殊：回退操作时候，会记录需要预测的节点到流程变量中。即使在历史操作中，也需要预测

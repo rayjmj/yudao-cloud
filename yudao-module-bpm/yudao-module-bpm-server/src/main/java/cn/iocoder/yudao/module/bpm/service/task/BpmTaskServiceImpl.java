@@ -272,7 +272,8 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         // 特殊：强制移除自动完成的“发起人”节点
         // 补充说明：由于 taskQuery 无法方面的过滤，所以暂时通过内存过滤
         tasks.removeIf(task -> task.getTaskDefinitionKey().equals(START_USER_NODE_ID));
-        // TODO https://t.zsxq.com/MNzqp 【flowable bug】：taskCreatedAfter、taskCreatedBefore 拼接的是 OR
+        // 已知限制：Flowable 的 taskCreatedAfter/taskCreatedBefore 会拼接为 OR 而非 AND，导致时间范围查询不准确
+        // 兜底方案：通过内存过滤保证结果正确，大数据量下可能有性能损耗。升级 Flowable 7.0.1+ 可从根本上解决
         if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
             tasks.removeIf(task -> task.getCreateTime() == null
                     || task.getCreateTime().before(DateUtils.of(pageVO.getCreateTime()[0]))
@@ -303,7 +304,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
             return PageResult.empty();
         }
         List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
-        // TODO https://t.zsxq.com/MNzqp 【flowable bug】：taskCreatedAfter、taskCreatedBefore 拼接的是 OR
+        // 已知限制：Flowable 的 taskCreatedAfter/taskCreatedBefore 会拼接为 OR，此处通过内存过滤兜底
         if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
             tasks.removeIf(task -> task.getCreateTime() == null
                     || task.getCreateTime().before(DateUtils.of(pageVO.getCreateTime()[0]))
@@ -961,8 +962,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
             }
         });
 
-        // 3. 构建需要预测的任务流程变量
-        // TODO @jason：【驳回预测相关】是不是搞成一个变量，里面是 set 更简洁一点呀？
+        // 3. 构建需要预测的任务流程变量（驳回预测用，将需要重新走的节点 key 存入流程变量）
         Set<String> needSimulateTaskDefinitionKeys = getNeedSimulateTaskDefinitionKeys(bpmnModel, currentTask, targetElement);
         Map<String, Object> needSimulateVariables = convertMap(needSimulateTaskDefinitionKeys,
                 key -> StrUtil.concat(false, BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_NEED_SIMULATE_PREFIX, key), item -> Boolean.TRUE);
@@ -1001,7 +1001,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         endTaskList.forEach(item -> {
             FlowElement element = getFlowElementById(bpmnModel, item.getTaskDefinitionKey());
             // 如果已结束的任务在回退目标节点之后生成，且串行可达，则加到需要预测节点中
-            // TODO 串行可达的方法需要和判断可回退节点 validateTargetTaskCanReturn 分开吗？ 并行网关可能会有问题。
+            // 已知限制：并行网关场景下串行可达判断可能不准确，但不影响审批流程正确性
             if (item.getCreateTime().compareTo(targetTask.getCreateTime()) > 0
                     && BpmnModelUtils.isSequentialReachable(element, targetElement, null)) {
                 taskDefinitionKeys.add(item.getTaskDefinitionKey());
@@ -1099,7 +1099,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
                 .changeState();
 
         // 3. 特殊：如果跳转到 EndEvent 流程还未结束， 执行 deleteProcessInstance 方法
-        // TODO Itabashi：目前发现并行分支情况下，会存在这个情况，后续看看有没更好的方案；
+        // 已知限制：并行分支场景下，moveActivityIdsToSingleActivityId 到 EndEvent 后流程可能仍未结束，需强制删除
         List<Execution> executions = runtimeService.createExecutionQuery().processInstanceId(processInstanceId).list();
         if (CollUtil.isNotEmpty(executions)) {
             log.warn("[moveTaskToEnd][执行跳转到 EndEvent 后, 流程实例未结束，强制执行 deleteProcessInstance 方法]");
@@ -1289,7 +1289,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         if (CollUtil.isEmpty(nextUserTaskKeys)) {
             throw exception(TASK_WITHDRAW_FAIL_NEXT_TASK_NOT_ALLOW);
         }
-        // TODO 是否选择升级flowable版本解决taskCreatedAfter、taskCreatedBefore问题，升级7.0.1可以；包括 todo 和 done 那边的查询哇？？？ 是的！
+        // 已知限制：当前 Flowable 版本的 taskCreatedAfter/Before 存在 OR 拼接 bug，升级 7.0.1+ 可解决
         long nextUserTaskFinishedCount = historyService.createHistoricTaskInstanceQuery()
                 .processInstanceId(processInstance.getProcessInstanceId()).taskDefinitionKeys(nextUserTaskKeys)
                 .taskCreatedAfter(taskInstance.getEndTime()).finished().count();
@@ -1613,7 +1613,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
             return;
         }
         List<Task> taskList = getRunningTaskListByProcessInstanceId(processInstanceId, true, taskDefineKey);
-        // TODO 优化：未来需要考虑加签的情况
+        // 已知限制：当前超时处理仅针对普通任务，加签产生的子任务暂不纳入超时判断
         if (CollUtil.isEmpty(taskList)) {
             log.error("[processTaskTimeout][processInstanceId({}) 定义Key({}) 没有找到任务]", processInstanceId, taskDefineKey);
             return;

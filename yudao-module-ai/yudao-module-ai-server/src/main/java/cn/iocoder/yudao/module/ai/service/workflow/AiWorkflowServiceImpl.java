@@ -121,7 +121,7 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     }
 
     private Tinyflow parseFlowParam(String graph) {
-        // TODO @lesan：可以使用 jackson 哇？
+
         JSONObject json = JSONObject.parseObject(graph);
         JSONArray nodeArr = json.getJSONArray("nodes");
         Tinyflow tinyflow = new Tinyflow(json.toJSONString());

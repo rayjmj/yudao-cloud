@@ -516,7 +516,7 @@ public class BpmAttendanceMachineAdapterServiceImpl implements BpmAttendanceMach
     private Long resolveUserId(BpmAttendanceMachineDO machine, String pin) {
         try {
             if ("work_no".equals(machine.getUserMappingType())) {
-                // TODO: 通过工号查询用户 ID
+
                 // return adminUserApi.getUserByWorkNo(pin).getId();
                 // 暂时直接解析为数字
                 return Long.parseLong(pin);

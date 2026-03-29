@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 
 import static cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmnModelUtils.parseListenerConfig;
 
-// TODO 可能会想换个包地址
 /**
  * BPM 用户任务通用监听器
  *
@@ -42,7 +41,6 @@ public class BpmUserTaskListener implements TaskListener {
         BpmSimpleModelNodeVO.ListenerHandler listenerHandler = parseListenerConfig(listenerConfig);
 
         // 2. 发起请求
-        // TODO 哪些默认参数，后续再调研下；感觉可以搞个 task 字段，把整个 delegateTask 放进去；
         listenerHandler.getBody().add(new BpmSimpleModelNodeVO.HttpRequestParam().setKey("processInstanceId")
                 .setType(BpmHttpRequestParamTypeEnum.FIXED_VALUE.getType()).setValue(delegateTask.getProcessInstanceId()));
         listenerHandler.getBody().add(new BpmSimpleModelNodeVO.HttpRequestParam().setKey("assignee")
@@ -53,7 +51,5 @@ public class BpmUserTaskListener implements TaskListener {
                 .setType(BpmHttpRequestParamTypeEnum.FIXED_VALUE.getType()).setValue(delegateTask.getId()));
         BpmHttpRequestUtils.executeBpmHttpRequest(processInstance,
                 listenerHandler.getPath(), listenerHandler.getHeader(), listenerHandler.getBody(), false, null);
-
-        // 3. 是否需要后续操作？TODO Itabashi：待定！
     }
 }

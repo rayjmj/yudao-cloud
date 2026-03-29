@@ -201,7 +201,7 @@ public class DataEaseNativeSyncHelper {
 
     /**
      * 用户已存在时调用 user/edit 更新信息（姓名/邮箱/电话/角色/系统变量）。
-     * 实测 DataEase POST /de2api/user/edit 可用。芋道侧修改用户信息后，全量同步会更新到 DataEase。
+     * 实测 DataEase POST /de2api/user/edit 可用。修改用户信息后，全量同步会更新到 DataEase。
      */
     private boolean updateExistingUser(DataEaseDataFilterReqDTO dataFilter, String orgId, String account,
                                        String name, String email, String phone, List<String> roleIds, boolean enable,

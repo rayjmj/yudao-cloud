@@ -48,15 +48,6 @@ public class MeetingBookingController {
     @PostMapping("/create")
     @Operation(summary = "创建预约（含冲突校验）")
     public CommonResult<Long> createBooking(@Valid @RequestBody MeetingBookingSaveReqVO createReqVO) {
-        System.out.println("=========================================");
-        System.out.println("【会议预约创建-Controller】接收到请求");
-        System.out.println("roomId: " + createReqVO.getRoomId());
-        System.out.println("title: " + createReqVO.getTitle());
-        System.out.println("startTime: " + createReqVO.getStartTime());
-        System.out.println("endTime: " + createReqVO.getEndTime());
-        System.out.println("startTime 类型: " + (createReqVO.getStartTime() != null ? createReqVO.getStartTime().getClass().getName() : "null"));
-        System.out.println("=========================================");
-        
         Long bookerId = getLoginUserId();
         return success(meetingBookingService.createBooking(createReqVO, bookerId));
     }

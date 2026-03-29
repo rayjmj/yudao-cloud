@@ -1,4 +1,4 @@
-# 芋道后端（Spring Boot 微服务）
+# 云效后端（Spring Boot 微服务）
 
 基于 **Spring Boot 3.5 + Spring Cloud + MyBatis Plus** 的企业级 Java 后端，采用微服务架构。提供系统管理、BPM 审批工作流、考勤、IM 即时通讯、会议、云盘、CRM、ERP、AI 大模型等完整企业办公能力。
 

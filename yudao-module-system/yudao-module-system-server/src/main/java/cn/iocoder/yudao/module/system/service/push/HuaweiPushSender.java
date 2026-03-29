@@ -91,7 +91,7 @@ public class HuaweiPushSender {
             log.warn("[HuaweiPushSender] 华为推送返回非 2xx: {}", response.getBody());
             return false;
         } catch (Exception e) {
-            log.warn("[HuaweiPushSender] 发送华为推送失败 token={}", token, e);
+            log.warn("[HuaweiPushSender] 发送华为推送失败 token={}...", token.substring(0, Math.min(20, token.length())), e);
             return false;
         }
     }

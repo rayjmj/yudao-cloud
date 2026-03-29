@@ -208,7 +208,7 @@ public class SimpleModelUtils {
         BpmSimpleModelNodeTypeEnum nodeType = BpmSimpleModelNodeTypeEnum.valueOf(node.getType());
         BpmSimpleModelNodeVO childNode = node.getChildNode();
         List<BpmSimpleModelNodeVO> conditionNodes = node.getConditionNodes();
-        // TODO @Itabashi 路由分支没有conditionNodes 这里注释会影响吗？@jason：一起帮忙瞅瞅！
+
 //        Assert.notEmpty(conditionNodes, "分支节点的条件节点不能为空");
         // 分支终点节点 ID
         String branchEndNodeId = null;
@@ -277,8 +277,8 @@ public class SimpleModelUtils {
                                                       String conditionExpression) {
         Assert.notEmpty(sourceId, "sourceId 不能为空");
         Assert.notEmpty(targetId, "targetId 不能为空");
-        // TODO @jason：如果 sequenceFlowId 不存在的时候，是不是要生成一个默认的 sequenceFlowId？  貌似不需要,Flowable 会默认生成；TODO @jason：建议还是搞一个，主要是后续好排查问题。
-        // TODO @jason：如果 name 不存在的时候，是不是要生成一个默认的 name？  不需要生成默认的吧？ 这个会在流程图展示的， 一般用户填写的。不好生成默认的吧；TODO @jason：建议还是搞一个，主要是后续好排查问题。
+
+
         SequenceFlow sequenceFlow = new SequenceFlow(sourceId, targetId);
         if (StrUtil.isNotEmpty(sequenceFlowId)) {
             sequenceFlow.setId(sequenceFlowId);
@@ -341,7 +341,7 @@ public class SimpleModelUtils {
             EndEvent endEvent = new EndEvent();
             endEvent.setId(node.getId());
             endEvent.setName(node.getName());
-            // TODO @Itabashi + jason：要不要加一个终止定义？
+
             return endEvent;
         }
 
@@ -369,7 +369,7 @@ public class SimpleModelUtils {
             // 添加操作按钮配置属性元素
             addButtonsSetting(node.getButtonsSetting(), userTask);
             // 使用自动通过策略
-            // TODO @Itabashi 复用了SKIP， 是否需要新加一个策略；TODO 【回复】是不是应该类似飞书，搞个草稿状态。待定；还有一种策略，不标记自动通过，而是首次发起后，第一个节点，自动通过；
+
             addAssignStartUserHandlerType(BpmUserTaskAssignStartUserHandlerTypeEnum.SKIP.getType(), userTask);
             return userTask;
         }
@@ -576,7 +576,7 @@ public class SimpleModelUtils {
         public ExclusiveGateway convert(BpmSimpleModelNodeVO node) {
             ExclusiveGateway exclusiveGateway = new ExclusiveGateway();
             exclusiveGateway.setId(node.getId());
-            // TODO @jason：setName
+
 
             // 设置默认的序列流（条件）
             BpmSimpleModelNodeVO defaultSeqFlow = CollUtil.findOne(node.getConditionNodes(),
@@ -605,12 +605,12 @@ public class SimpleModelUtils {
 
             InclusiveGateway inclusiveGateway = new InclusiveGateway();
             inclusiveGateway.setId(node.getId());
-            // TODO @jason：setName
+
 
             // 合并网关 由程序创建，前端不需要传入
             InclusiveGateway joinParallelGateway = new InclusiveGateway();
             joinParallelGateway.setId(buildGatewayJoinId(node.getId()));
-            // TODO @jason：setName
+
             return CollUtil.newArrayList(inclusiveGateway, joinParallelGateway);
         }
 
@@ -632,12 +632,12 @@ public class SimpleModelUtils {
                     item -> BooleanUtil.isTrue(item.getConditionSetting().getDefaultFlow()));
             Assert.notNull(defaultSeqFlow, "包容分支节点({})的默认序列流不能为空", node.getId());
             inclusiveGateway.setDefaultFlow(defaultSeqFlow.getId());
-            // TODO @jason：setName
+
 
             // 并行聚合网关由程序创建，前端不需要传入
             InclusiveGateway joinInclusiveGateway = new InclusiveGateway();
             joinInclusiveGateway.setId(buildGatewayJoinId(node.getId()));
-            // TODO @jason：setName
+
             return CollUtil.newArrayList(inclusiveGateway, joinInclusiveGateway);
         }
 

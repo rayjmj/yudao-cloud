@@ -44,7 +44,7 @@ public class SecurityConfiguration {
                         .requestMatchers(buildAdminApi("/infra/cloud/share/access")).permitAll()
                         .requestMatchers(buildAdminApi("/infra/cloud/share/record-download")).permitAll();
 
-                // TODO Itabashi：这个每个项目都需要重复配置，得捉摸有没通用的方案
+
                 // RPC 服务的安全配置
                 registry.requestMatchers(ApiConstants.PREFIX + "/**").permitAll();
             }

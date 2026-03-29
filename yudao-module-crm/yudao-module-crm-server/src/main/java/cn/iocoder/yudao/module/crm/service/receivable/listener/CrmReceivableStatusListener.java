@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @Validated
-@FeignClient(name = ApiConstants.NAME) // TODO Itabashi：fallbackFactory =
+@FeignClient(name = ApiConstants.NAME)
 public class CrmReceivableStatusListener extends BpmProcessInstanceStatusEventListener {
 
     private static final String PREFIX = ApiConstants.PREFIX + "/receivable";

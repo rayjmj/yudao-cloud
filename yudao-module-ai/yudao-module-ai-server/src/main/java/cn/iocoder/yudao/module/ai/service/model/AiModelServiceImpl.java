@@ -173,20 +173,20 @@ public class AiModelServiceImpl implements AiModelService {
 //         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, embeddingModel, metadataFields);
     }
 
-    // TODO @lesan：是不是返回 Llm 对象会好点哈？
+
     @Override
     public void getLLmProvider4Tinyflow(Tinyflow tinyflow, Long modelId) {
         AiModelDO model = validateModel(modelId);
         AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
         switch (platform) {
-            // TODO @lesan 考虑到未来不需要使用agents-flex 现在仅测试通义千问
-            // TODO @lesan：【重要】是不是可以实现一个 SpringAiLlm，这样的话，内部全部用它就好了。只实现 chat 部分；这样，就把 flex 作为一个 agent 框架，内部调用，还是 spring ai 相关的。成本可能低一点？！
+
+
             case TONG_YI:
                 QwenLlmConfig qwenLlmConfig = new QwenLlmConfig();
                 qwenLlmConfig.setApiKey(apiKey.getApiKey());
                 qwenLlmConfig.setModel(model.getModel());
-                // TODO @lesan：这个有点奇怪。。。如果一个链式里，有多个模型，咋整呀。。。
+
                 tinyflow.setLlmProvider(id -> new QwenLlm(qwenLlmConfig));
                 break;
             case OLLAMA:
