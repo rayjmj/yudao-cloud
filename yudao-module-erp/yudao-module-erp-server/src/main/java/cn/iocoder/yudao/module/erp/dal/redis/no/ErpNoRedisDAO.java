@@ -73,6 +73,16 @@ public class ErpNoRedisDAO {
      */
     public static final String FINANCE_RECEIPT_NO_PREFIX = "SKD";
 
+    /**
+     * 记账凭证 {@link cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpJournalEntryDO}
+     */
+    public static final String JOURNAL_ENTRY_NO_PREFIX = "PZ";
+
+    /**
+     * 银行转账指令 {@link cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpBankTransferDO}
+     */
+    public static final String BANK_TRANSFER_NO_PREFIX = "BT";
+
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 

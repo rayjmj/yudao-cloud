@@ -165,4 +165,72 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode FINANCE_RECEIPT_NO_EXISTS = new ErrorCode(1_030_602_004, "生成收款单号失败，请重新提交");
     ErrorCode FINANCE_RECEIPT_UPDATE_FAIL_APPROVE = new ErrorCode(1_030_602_005, "收款单({})已审核，无法修改");
 
+    // ========== ERP 会计年度 1-030-700-000 ==========
+    ErrorCode FISCAL_YEAR_NOT_EXISTS = new ErrorCode(1_030_700_000, "会计年度不存在");
+    ErrorCode FISCAL_YEAR_DATE_OVERLAP = new ErrorCode(1_030_700_001, "会计年度日期范围与已有年度重叠");
+    ErrorCode FISCAL_YEAR_CLOSED = new ErrorCode(1_030_700_002, "会计年度({})已关闭，无法操作");
+    ErrorCode FISCAL_YEAR_HAS_ENTRIES = new ErrorCode(1_030_700_003, "会计年度下存在记账凭证，无法删除");
+
+    // ========== ERP 会计期间 1-030-701-000 ==========
+    ErrorCode FISCAL_PERIOD_NOT_EXISTS = new ErrorCode(1_030_701_000, "会计期间不存在");
+    ErrorCode FISCAL_PERIOD_CLOSED = new ErrorCode(1_030_701_001, "会计期间({})已关闭，无法过账");
+    ErrorCode FISCAL_PERIOD_DATE_OVERLAP = new ErrorCode(1_030_701_002, "会计期间日期范围与已有期间重叠");
+
+    // ========== ERP 会计科目 1-030-702-000 ==========
+    ErrorCode CHART_OF_ACCOUNT_NOT_EXISTS = new ErrorCode(1_030_702_000, "会计科目不存在");
+    ErrorCode CHART_OF_ACCOUNT_CODE_DUPLICATE = new ErrorCode(1_030_702_001, "科目编码({})已存在");
+    ErrorCode CHART_OF_ACCOUNT_HAS_CHILDREN = new ErrorCode(1_030_702_002, "存在子科目，无法删除");
+    ErrorCode CHART_OF_ACCOUNT_HAS_ENTRIES = new ErrorCode(1_030_702_003, "科目下存在总账分录，无法删除");
+    ErrorCode CHART_OF_ACCOUNT_IS_GROUP = new ErrorCode(1_030_702_004, "科目({})为科目组，不可直接过账");
+    ErrorCode CHART_OF_ACCOUNT_PARENT_NOT_EXISTS = new ErrorCode(1_030_702_005, "父级科目不存在");
+    ErrorCode CHART_OF_ACCOUNT_PARENT_IS_NOT_GROUP = new ErrorCode(1_030_702_006, "父级科目({})不是科目组");
+
+    // ========== ERP 总账分录 1-030-703-000 ==========
+    ErrorCode GL_ENTRY_DEBIT_CREDIT_NOT_EQUAL = new ErrorCode(1_030_703_000, "借方合计({})与贷方合计({})不相等");
+
+    // ========== ERP 记账凭证 1-030-704-000 ==========
+    ErrorCode JOURNAL_ENTRY_NOT_EXISTS = new ErrorCode(1_030_704_000, "记账凭证不存在");
+    ErrorCode JOURNAL_ENTRY_DELETE_FAIL_APPROVE = new ErrorCode(1_030_704_001, "记账凭证({})已审核，无法删除");
+    ErrorCode JOURNAL_ENTRY_PROCESS_FAIL = new ErrorCode(1_030_704_002, "反审核失败，只有已审核的记账凭证才能反审核");
+    ErrorCode JOURNAL_ENTRY_APPROVE_FAIL = new ErrorCode(1_030_704_003, "审核失败，只有未审核的记账凭证才能审核");
+    ErrorCode JOURNAL_ENTRY_NO_EXISTS = new ErrorCode(1_030_704_004, "生成凭证编号失败，请重新提交");
+    ErrorCode JOURNAL_ENTRY_UPDATE_FAIL_APPROVE = new ErrorCode(1_030_704_005, "记账凭证({})已审核，无法修改");
+    ErrorCode JOURNAL_ENTRY_ITEMS_EMPTY = new ErrorCode(1_030_704_006, "记账凭证分录明细不能为空");
+
+    // ========== ERP 成本中心 1-030-705-000 ==========
+    ErrorCode COST_CENTER_NOT_EXISTS = new ErrorCode(1_030_705_000, "成本中心不存在");
+    ErrorCode COST_CENTER_HAS_CHILDREN = new ErrorCode(1_030_705_001, "存在子成本中心，无法删除");
+    ErrorCode COST_CENTER_CODE_DUPLICATE = new ErrorCode(1_030_705_002, "成本中心编码({})已存在");
+
+    // ========== ERP 预算 1-030-706-000 ==========
+    ErrorCode BUDGET_NOT_EXISTS = new ErrorCode(1_030_706_000, "预算不存在");
+    ErrorCode BUDGET_DELETE_FAIL_APPROVE = new ErrorCode(1_030_706_001, "预算({})已审核，无法删除");
+    ErrorCode BUDGET_EXCEEDED = new ErrorCode(1_030_706_002, "科目({})在期间({})的实际发生额({})已超过预算额({})");
+
+    // ========== ERP 期末结转 1-030-707-000 ==========
+    ErrorCode PERIOD_CLOSING_NOT_EXISTS = new ErrorCode(1_030_707_000, "期末结转记录不存在");
+    ErrorCode PERIOD_CLOSING_ALREADY_CLOSED = new ErrorCode(1_030_707_001, "期间({})已完成期末结转");
+
+    // ========== ERP 银行渠道 1-030-710-000 ==========
+    ErrorCode BANK_CHANNEL_NOT_EXISTS = new ErrorCode(1_030_710_000, "银行渠道不存在");
+    ErrorCode BANK_CHANNEL_NOT_ENABLE = new ErrorCode(1_030_710_001, "银行渠道({})未启用");
+
+    // ========== ERP 银行账户 1-030-711-000 ==========
+    ErrorCode BANK_ACCOUNT_NOT_EXISTS = new ErrorCode(1_030_711_000, "银行账户不存在");
+    ErrorCode BANK_ACCOUNT_NO_DUPLICATE = new ErrorCode(1_030_711_001, "银行账号({})已存在");
+
+    // ========== ERP 转账指令 1-030-712-000 ==========
+    ErrorCode BANK_TRANSFER_NOT_EXISTS = new ErrorCode(1_030_712_000, "转账指令不存在");
+    ErrorCode BANK_TRANSFER_SUBMIT_FAIL = new ErrorCode(1_030_712_001, "转账指令提交失败: {}");
+    ErrorCode BANK_TRANSFER_STATUS_ERROR = new ErrorCode(1_030_712_002, "转账指令状态({})不允许该操作");
+    ErrorCode BANK_TRANSFER_NO_EXISTS = new ErrorCode(1_030_712_003, "生成转账指令编号失败，请重新提交");
+
+    // ========== ERP 银行流水 1-030-713-000 ==========
+    ErrorCode BANK_STATEMENT_NOT_EXISTS = new ErrorCode(1_030_713_000, "银行流水不存在");
+    ErrorCode BANK_STATEMENT_SERIAL_NO_DUPLICATE = new ErrorCode(1_030_713_001, "银行流水号({})已存在");
+
+    // ========== ERP 银企对账 1-030-714-000 ==========
+    ErrorCode BANK_RECONCILE_ALREADY_MATCHED = new ErrorCode(1_030_714_000, "该流水已完成对账");
+    ErrorCode BANK_RECONCILE_AMOUNT_MISMATCH = new ErrorCode(1_030_714_001, "对账金额不匹配：流水金额({})，单据金额({})");
+
 }

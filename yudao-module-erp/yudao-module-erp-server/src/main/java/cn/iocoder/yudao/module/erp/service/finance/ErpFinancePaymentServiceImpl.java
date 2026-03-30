@@ -12,8 +12,12 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinancePaymentDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinancePaymentItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpChartOfAccountDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFiscalPeriodDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpGlEntryDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinancePaymentItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinancePaymentMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFiscalPeriodMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
@@ -22,11 +26,14 @@ import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseReturnService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -42,6 +49,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
 
     @Resource
@@ -63,6 +71,12 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private ErpGlEntryService glEntryService;
+    @Resource
+    private ErpChartOfAccountService chartOfAccountService;
+    @Resource
+    private ErpFiscalPeriodMapper fiscalPeriodMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -151,6 +165,13 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
                 new ErpFinancePaymentDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? FINANCE_PAYMENT_APPROVE_FAIL : FINANCE_PAYMENT_PROCESS_FAIL);
+        }
+
+        // 3. 审核通过时自动生成 GL Entry；反审核时红冲
+        if (approve) {
+            createPaymentGlEntries(payment);
+        } else {
+            glEntryService.reverseEntries("payment", payment.getId());
         }
     }
 
@@ -251,6 +272,55 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
     @Override
     public PageResult<ErpFinancePaymentDO> getFinancePaymentPage(ErpFinancePaymentPageReqVO pageReqVO) {
         return financePaymentMapper.selectPage(pageReqVO);
+    }
+
+    // ========== GL Entry 集成 ==========
+
+    /**
+     * 付款单审核时自动生成 GL Entry
+     * 借方：应付账款(2202) paymentPrice
+     * 贷方：银行存款(1002) paymentPrice
+     */
+    private void createPaymentGlEntries(ErpFinancePaymentDO payment) {
+        // 1. 查找会计科目（降级处理：科目不存在则不生成）
+        ErpChartOfAccountDO payableAccount = chartOfAccountService.getByAccountCode("2202"); // 应付账款
+        ErpChartOfAccountDO bankAccount = chartOfAccountService.getByAccountCode("1002");    // 银行存款
+        if (payableAccount == null || bankAccount == null) {
+            log.warn("[createPaymentGlEntries][付款单({}) 科目未初始化，跳过 GL Entry 生成]", payment.getNo());
+            return;
+        }
+        // 2. 查找会计期间
+        LocalDate postingDate = payment.getPaymentTime() != null
+                ? payment.getPaymentTime().toLocalDate() : LocalDate.now();
+        ErpFiscalPeriodDO period = fiscalPeriodMapper.selectByDate(postingDate);
+        Long fiscalYearId = period != null ? period.getFiscalYearId() : null;
+        Long fiscalPeriodId = period != null ? period.getId() : null;
+
+        // 3. 构建分录
+        BigDecimal amount = payment.getPaymentPrice();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) == 0) {
+            return;
+        }
+        List<ErpGlEntryDO> entries = new ArrayList<>();
+        entries.add(ErpGlEntryDO.builder()
+                .postingDate(postingDate)
+                .accountId(payableAccount.getId())
+                .debitAmount(amount).creditAmount(BigDecimal.ZERO)
+                .voucherType("payment").voucherId(payment.getId()).voucherNo(payment.getNo())
+                .fiscalYearId(fiscalYearId).fiscalPeriodId(fiscalPeriodId)
+                .remark("付款: " + payment.getNo())
+                .isReversed(false)
+                .build());
+        entries.add(ErpGlEntryDO.builder()
+                .postingDate(postingDate)
+                .accountId(bankAccount.getId())
+                .debitAmount(BigDecimal.ZERO).creditAmount(amount)
+                .voucherType("payment").voucherId(payment.getId()).voucherNo(payment.getNo())
+                .fiscalYearId(fiscalYearId).fiscalPeriodId(fiscalPeriodId)
+                .remark("付款: " + payment.getNo())
+                .isReversed(false)
+                .build());
+        glEntryService.createEntries(entries);
     }
 
     // ==================== 付款单项 ====================
