@@ -41,4 +41,7 @@ public class BpmAttendanceCheckInReqVO {
     @Schema(description = "备注（外出打卡必填）", example = "拜访客户")
     private String remark;
 
+    @Schema(description = "是否检测到虚拟定位", example = "false")
+    private Boolean mockLocation;
+
 }

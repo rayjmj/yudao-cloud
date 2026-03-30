@@ -27,18 +27,24 @@ public class BpmAttendanceCorrectionStatusListener extends BpmProcessInstanceSta
 
     @Override
     protected void onEvent(BpmProcessInstanceStatusEvent event) {
-        if (!BpmProcessInstanceStatusEnum.APPROVE.getStatus().equals(event.getStatus())) {
-            return;
-        }
         String businessKey = event.getBusinessKey();
         if (businessKey == null || businessKey.isEmpty()) {
             return;
         }
+        Long correctionId;
         try {
-            Long correctionId = Long.parseLong(businessKey);
-            correctionService.onApproved(correctionId);
+            correctionId = Long.parseLong(businessKey);
         } catch (NumberFormatException e) {
-            // ignore invalid businessKey
+            return; // ignore invalid businessKey
+        }
+
+        Integer status = event.getStatus();
+        if (BpmProcessInstanceStatusEnum.APPROVE.getStatus().equals(status)) {
+            correctionService.onApproved(correctionId);
+        } else if (BpmProcessInstanceStatusEnum.REJECT.getStatus().equals(status)
+                || BpmProcessInstanceStatusEnum.CANCEL.getStatus().equals(status)) {
+            // 驳回或取消：更新补卡状态为已拒绝（2）
+            correctionService.updateCorrectionStatus(correctionId, 2);
         }
     }
 }

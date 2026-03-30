@@ -258,10 +258,10 @@ public class BpmTaskServiceImpl implements BpmTaskService {
             }
             taskQuery.processInstanceIdIn(processInstanceIds);
         }
-//        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
-//            taskQuery.taskCreatedAfter(DateUtils.of(pageVO.getCreateTime()[0]));
-//            taskQuery.taskCreatedBefore(DateUtils.of(pageVO.getCreateTime()[1]));
-//        }
+        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
+            taskQuery.taskCreatedAfter(DateUtils.of(pageVO.getCreateTime()[0]));
+            taskQuery.taskCreatedBefore(DateUtils.of(pageVO.getCreateTime()[1]));
+        }
         // 执行查询
         long count = taskQuery.count();
         if (count == 0) {
@@ -269,16 +269,9 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         }
         List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
 
-        // 特殊：强制移除自动完成的“发起人”节点
+        // 特殊：强制移除自动完成的”发起人”节点
         // 补充说明：由于 taskQuery 无法方面的过滤，所以暂时通过内存过滤
         tasks.removeIf(task -> task.getTaskDefinitionKey().equals(START_USER_NODE_ID));
-        // 已知限制：Flowable 的 taskCreatedAfter/taskCreatedBefore 会拼接为 OR 而非 AND，导致时间范围查询不准确
-        // 兜底方案：通过内存过滤保证结果正确，大数据量下可能有性能损耗。升级 Flowable 7.0.1+ 可从根本上解决
-        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
-            tasks.removeIf(task -> task.getCreateTime() == null
-                    || task.getCreateTime().before(DateUtils.of(pageVO.getCreateTime()[0]))
-                    || task.getCreateTime().after(DateUtils.of(pageVO.getCreateTime()[1])));
-        }
         return new PageResult<>(tasks, count);
     }
 
@@ -294,22 +287,16 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         if (StrUtil.isNotEmpty(pageVO.getCategory())) {
             taskQuery.taskCategory(pageVO.getCategory());
         }
-//        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
-//            taskQuery.taskCreatedAfter(DateUtils.of(pageVO.getCreateTime()[0]));
-//            taskQuery.taskCreatedBefore(DateUtils.of(pageVO.getCreateTime()[1]));
-//        }
+        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
+            taskQuery.taskCreatedAfter(DateUtils.of(pageVO.getCreateTime()[0]));
+            taskQuery.taskCreatedBefore(DateUtils.of(pageVO.getCreateTime()[1]));
+        }
         // 执行查询
         long count = taskQuery.count();
         if (count == 0) {
             return PageResult.empty();
         }
         List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
-        // 已知限制：Flowable 的 taskCreatedAfter/taskCreatedBefore 会拼接为 OR，此处通过内存过滤兜底
-        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
-            tasks.removeIf(task -> task.getCreateTime() == null
-                    || task.getCreateTime().before(DateUtils.of(pageVO.getCreateTime()[0]))
-                    || task.getCreateTime().after(DateUtils.of(pageVO.getCreateTime()[1])));
-        }
         return new PageResult<>(tasks, count);
     }
 
@@ -704,12 +691,12 @@ public class BpmTaskServiceImpl implements BpmTaskService {
                 if (approveUserSelectAssignees == null) {
                     approveUserSelectAssignees = new HashMap<>();
                 }
-                approveUserSelectAssignees.put(nextFlowNode.getId(), assignees);
                 Map<String, List<Long>> existingApproveUserSelectAssignees = (Map<String, List<Long>>) variables.get(
                         BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_APPROVE_USER_SELECT_ASSIGNEES);
                 if (CollUtil.isNotEmpty(existingApproveUserSelectAssignees)) {
                     approveUserSelectAssignees.putAll(existingApproveUserSelectAssignees);
                 }
+                approveUserSelectAssignees.put(nextFlowNode.getId(), assignees);
                 variables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_APPROVE_USER_SELECT_ASSIGNEES, approveUserSelectAssignees);
             }
         }
@@ -1289,7 +1276,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         if (CollUtil.isEmpty(nextUserTaskKeys)) {
             throw exception(TASK_WITHDRAW_FAIL_NEXT_TASK_NOT_ALLOW);
         }
-        // 已知限制：当前 Flowable 版本的 taskCreatedAfter/Before 存在 OR 拼接 bug，升级 7.0.1+ 可解决
+        // 1.4.1 判断下一个节点是否被审批过，如果是则无法撤回
         long nextUserTaskFinishedCount = historyService.createHistoricTaskInstanceQuery()
                 .processInstanceId(processInstance.getProcessInstanceId()).taskDefinitionKeys(nextUserTaskKeys)
                 .taskCreatedAfter(taskInstance.getEndTime()).finished().count();

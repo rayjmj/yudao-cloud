@@ -8,8 +8,10 @@ import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.controller.admin.attendance.vo.BpmAttendanceCorrectionCreateReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceCorrectionDO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceRecordDO;
+import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceScheduleDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceCorrectionMapper;
 import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceRecordMapper;
+import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceScheduleMapper;
 import cn.iocoder.yudao.module.bpm.service.attendance.listener.BpmAttendanceCorrectionStatusListener;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -34,6 +36,9 @@ public class BpmAttendanceCorrectionServiceImpl implements BpmAttendanceCorrecti
 
     @Resource
     private BpmAttendanceRecordMapper recordMapper;
+
+    @Resource
+    private BpmAttendanceScheduleMapper scheduleMapper;
 
     @Resource
     private BpmAttendanceDailyService dailyService;
@@ -77,11 +82,21 @@ public class BpmAttendanceCorrectionServiceImpl implements BpmAttendanceCorrecti
         // 1. 更新补卡状态为已通过
         correctionMapper.updateById(new BpmAttendanceCorrectionDO().setId(correctionId).setStatus(1));
 
-        // 2. 写入打卡记录（补卡来源，状态=补卡）
+        // 2. 查找排班获取 groupId/shiftId
+        Long groupId = null;
+        Long shiftId = null;
+        BpmAttendanceScheduleDO schedule = scheduleMapper.selectByUserIdAndDate(
+                correction.getUserId(), correction.getAttendanceDate());
+        if (schedule != null) {
+            groupId = schedule.getGroupId();
+            shiftId = schedule.getShiftId();
+        }
+
+        // 3. 写入打卡记录（补卡来源，状态=补卡）
         BpmAttendanceRecordDO record = BpmAttendanceRecordDO.builder()
                 .userId(correction.getUserId())
-                .groupId(null)
-                .shiftId(null)
+                .groupId(groupId)
+                .shiftId(shiftId)
                 .attendanceDate(correction.getAttendanceDate())
                 .type(correction.getType())
                 .checkTime(correction.getCorrectionTime())
@@ -91,9 +106,9 @@ public class BpmAttendanceCorrectionServiceImpl implements BpmAttendanceCorrecti
                 .build();
         recordMapper.insert(record);
 
-        // 3. 重算当日汇总
+        // 4. 重算当日汇总（仅该用户）
         LocalDate date = correction.getAttendanceDate();
-        dailyService.calculateDailySummary(date);
+        dailyService.calculateDailySummaryForUser(correction.getUserId(), date);
     }
 
     @Override

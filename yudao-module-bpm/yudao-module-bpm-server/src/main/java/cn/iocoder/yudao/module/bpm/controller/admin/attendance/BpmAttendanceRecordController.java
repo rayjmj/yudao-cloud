@@ -48,15 +48,17 @@ public class BpmAttendanceRecordController {
 
     @GetMapping("/my-page")
     @Operation(summary = "我的打卡记录分页")
-    public CommonResult<PageResult<BpmAttendanceRecordDO>> getMyRecordPage(@Valid BpmAttendanceRecordPageReqVO reqVO) {
-        return success(attendanceRecordService.getMyRecordPage(getLoginUserId(), reqVO));
+    public CommonResult<PageResult<BpmAttendanceRecordRespVO>> getMyRecordPage(@Valid BpmAttendanceRecordPageReqVO reqVO) {
+        PageResult<BpmAttendanceRecordDO> pageResult = attendanceRecordService.getMyRecordPage(getLoginUserId(), reqVO);
+        return success(BeanUtils.toBean(pageResult, BpmAttendanceRecordRespVO.class));
     }
 
     @GetMapping("/page")
     @PreAuthorize("@ss.hasPermission('attendance:record:query')")
     @Operation(summary = "管理端打卡记录分页")
-    public CommonResult<PageResult<BpmAttendanceRecordDO>> getRecordPage(@Valid BpmAttendanceRecordPageReqVO reqVO) {
-        return success(attendanceRecordService.getRecordPage(reqVO));
+    public CommonResult<PageResult<BpmAttendanceRecordRespVO>> getRecordPage(@Valid BpmAttendanceRecordPageReqVO reqVO) {
+        PageResult<BpmAttendanceRecordDO> pageResult = attendanceRecordService.getRecordPage(reqVO);
+        return success(BeanUtils.toBean(pageResult, BpmAttendanceRecordRespVO.class));
     }
 
     @GetMapping("/export")

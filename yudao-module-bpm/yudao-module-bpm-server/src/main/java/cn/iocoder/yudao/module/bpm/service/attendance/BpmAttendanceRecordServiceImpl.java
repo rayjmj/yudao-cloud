@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.bpm.service.attendance;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.bpm.controller.admin.attendance.vo.*;
@@ -9,6 +10,7 @@ import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.*;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -19,14 +21,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
 
 /**
  * 考勤打卡记录 Service 实现
  */
 @Service
 @Validated
+@Slf4j
 public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordService {
 
     @Resource
@@ -45,6 +52,12 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
     private BpmAttendanceScheduleMapper scheduleMapper;
 
     @Resource
+    private BpmAttendanceAntiCheatService antiCheatService;
+
+    @Resource
+    private BpmAttendanceWifiMapper wifiMapper;
+
+    @Resource
     private BpmAttendanceDailyService attendanceDailyService;
 
     @Resource
@@ -61,6 +74,7 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
 
     /**
      * 按 memberUserIds / memberDeptIds 查找用户所属考勤组（取第一个匹配的开启状态组）
+     * 优化：先按 userId 直接匹配，命中则不再查询部门信息
      */
     private BpmAttendanceGroupDO findGroupForUser(Long userId) {
         List<BpmAttendanceGroupDO> groups = groupMapper.selectList(
@@ -68,18 +82,56 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
                         .eq(BpmAttendanceGroupDO::getStatus, 0) // 0=开启
                         .orderByAsc(BpmAttendanceGroupDO::getId));
         if (CollUtil.isEmpty(groups)) return null;
+        // 第一轮：仅按 userId 匹配，避免不必要的 RPC 调用
+        for (BpmAttendanceGroupDO g : groups) {
+            if (CollUtil.isNotEmpty(g.getMemberUserIds()) && g.getMemberUserIds().contains(userId)) {
+                return g;
+            }
+        }
+        // 第二轮：需要部门信息时才查询用户 API
         Long userDeptId = null;
         try {
             AdminUserRespDTO user = adminUserApi.getUser(userId).getCheckedData();
             if (user != null) userDeptId = user.getDeptId();
         } catch (Exception ignored) {}
-        for (BpmAttendanceGroupDO g : groups) {
-            if (CollUtil.isNotEmpty(g.getMemberUserIds()) && g.getMemberUserIds().contains(userId))
-                return g;
-            if (userDeptId != null && CollUtil.isNotEmpty(g.getMemberDeptIds()) && g.getMemberDeptIds().contains(userDeptId))
-                return g;
+        if (userDeptId != null) {
+            for (BpmAttendanceGroupDO g : groups) {
+                if (CollUtil.isNotEmpty(g.getMemberDeptIds()) && g.getMemberDeptIds().contains(userDeptId)) {
+                    return g;
+                }
+            }
         }
         return null;
+    }
+
+    /**
+     * 确定考勤日期：夜班跨天时，凌晨的下班打卡归属到前一天。
+     * 判断逻辑：如果是下班打卡（type==2），且前一天的排班班次跨过午夜（checkOutTime < checkInTime），
+     * 且当前时间在凌晨（< 12:00），则考勤日期为昨天。
+     */
+    private LocalDate resolveAttendanceDate(Long userId, Long groupId, int type, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
+        if (type != 2 || groupId == null) {
+            return today;
+        }
+        // 仅当凌晨（< 12:00）下班时检查是否属于前一天的夜班
+        if (now.toLocalTime().isAfter(LocalTime.NOON)) {
+            return today;
+        }
+        LocalDate yesterday = today.minusDays(1);
+        BpmAttendanceScheduleDO schedule = scheduleMapper.selectByUserIdAndDate(userId, yesterday);
+        if (schedule == null || schedule.getShiftId() == null || schedule.getShiftId() <= 0) {
+            return today;
+        }
+        BpmAttendanceShiftDO shift = shiftMapper.selectById(schedule.getShiftId());
+        if (shift == null || shift.getCheckInTime() == null || shift.getCheckOutTime() == null) {
+            return today;
+        }
+        // 班次跨天：下班时间 < 上班时间（如 22:00 - 06:00）
+        if (shift.getCheckOutTime().isBefore(shift.getCheckInTime())) {
+            return yesterday;
+        }
+        return today;
     }
 
     /** 计算两点间距离（米），Haversine 公式 */
@@ -99,7 +151,7 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
         LocalDate today = LocalDate.now();
         BpmAttendanceTodayRespVO respVO = new BpmAttendanceTodayRespVO();
 
-        // 1. 查找用户所属考勤组（按 memberUserIds / memberDeptIds 匹配）
+        // 1. 查找用户所属考勤组
         BpmAttendanceGroupDO group = findGroupForUser(userId);
         if (group != null) {
             BpmAttendanceTodayRespVO.GroupInfo gi = new BpmAttendanceTodayRespVO.GroupInfo();
@@ -114,24 +166,13 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
             if (shiftId != null && shiftId > 0) {
                 BpmAttendanceShiftDO shift = shiftMapper.selectById(shiftId);
                 if (shift != null) {
-                    BpmAttendanceTodayRespVO.ShiftInfo si = new BpmAttendanceTodayRespVO.ShiftInfo();
-                    si.setId(shift.getId());
-                    si.setName(shift.getName());
-                    si.setCheckInTime(shift.getCheckInTime() != null ? shift.getCheckInTime().toString() : null);
-                    si.setCheckOutTime(shift.getCheckOutTime() != null ? shift.getCheckOutTime().toString() : null);
-                    respVO.setShift(si);
+                    respVO.setShift(buildShiftInfo(shift));
                 }
             } else {
                 // 没有排班则取考勤组第一个班次
                 List<BpmAttendanceShiftDO> shifts = shiftMapper.selectByGroupId(group.getId());
                 if (!shifts.isEmpty()) {
-                    BpmAttendanceShiftDO shift = shifts.get(0);
-                    BpmAttendanceTodayRespVO.ShiftInfo si = new BpmAttendanceTodayRespVO.ShiftInfo();
-                    si.setId(shift.getId());
-                    si.setName(shift.getName());
-                    si.setCheckInTime(shift.getCheckInTime() != null ? shift.getCheckInTime().toString() : null);
-                    si.setCheckOutTime(shift.getCheckOutTime() != null ? shift.getCheckOutTime().toString() : null);
-                    respVO.setShift(si);
+                    respVO.setShift(buildShiftInfo(shifts.get(0)));
                 }
             }
 
@@ -143,17 +184,28 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
                 li.setName(loc.getName());
                 li.setLatitude(loc.getLatitude());
                 li.setLongitude(loc.getLongitude());
-                li.setRadius(loc.getRadius());
+                li.setRadius(loc.getRadius() != null ? loc.getRadius() : 0);
                 locationInfos.add(li);
             }
             respVO.setLocations(locationInfos);
 
-            // 防作弊配置（简化：默认值）
+            // 4. 从防作弊配置表读取（而非硬编码）
+            BpmAttendanceAntiCheatDO antiCheat = antiCheatService.getAntiCheatByGroupId(group.getId());
+            if (antiCheat != null) {
+                respVO.setRequirePhoto(Boolean.TRUE.equals(antiCheat.getRequirePhoto()));
+                respVO.setDetectMockLocation(Boolean.TRUE.equals(antiCheat.getDetectMockLocation()));
+            } else {
+                respVO.setRequirePhoto(false);
+                respVO.setDetectMockLocation(false);
+            }
+        } else {
+            // 无考勤组时返回安全的空值，避免 App 端 NPE
+            respVO.setLocations(Collections.emptyList());
             respVO.setRequirePhoto(false);
-            respVO.setDetectMockLocation(true);
+            respVO.setDetectMockLocation(false);
         }
 
-        // 4. 今日打卡记录
+        // 5. 今日打卡记录
         List<BpmAttendanceRecordDO> records = recordMapper.selectByUserIdAndDate(userId, today);
         List<BpmAttendanceTodayRespVO.RecordInfo> recordInfos = new ArrayList<>();
         boolean hasCheckIn = false;
@@ -167,12 +219,12 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
             ri.setAddress(record.getAddress());
             ri.setRemark(record.getRemark());
             recordInfos.add(ri);
-            if (record.getType() == 1) hasCheckIn = true;
-            if (record.getType() == 2) hasCheckOut = true;
+            if (record.getType() != null && record.getType() == 1) hasCheckIn = true;
+            if (record.getType() != null && record.getType() == 2) hasCheckOut = true;
         }
         respVO.setRecords(recordInfos);
 
-        // 5. 计算下一步动作
+        // 6. 计算下一步动作
         if (!hasCheckIn) {
             respVO.setNextAction("check_in");
         } else if (!hasCheckOut) {
@@ -184,10 +236,18 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
         return respVO;
     }
 
+    private BpmAttendanceTodayRespVO.ShiftInfo buildShiftInfo(BpmAttendanceShiftDO shift) {
+        BpmAttendanceTodayRespVO.ShiftInfo si = new BpmAttendanceTodayRespVO.ShiftInfo();
+        si.setId(shift.getId());
+        si.setName(shift.getName());
+        si.setCheckInTime(shift.getCheckInTime() != null ? shift.getCheckInTime().toString() : null);
+        si.setCheckOutTime(shift.getCheckOutTime() != null ? shift.getCheckOutTime().toString() : null);
+        return si;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BpmAttendanceCheckInRespVO checkIn(Long userId, BpmAttendanceCheckInReqVO reqVO) {
-        LocalDate today = LocalDate.now();
         LocalDateTime now = LocalDateTime.now();
 
         // 1. 查找用户所属考勤组
@@ -195,29 +255,84 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
         Long groupId = group != null ? group.getId() : null;
         Long shiftId = null;
 
-        // 2. 判断定位是否在范围内（查询考勤组地点列表，计算距离）
-        int locationResult = LOCATION_NONE; // 默认无法定位
-        if (reqVO.getLatitude() != null && reqVO.getLongitude() != null && groupId != null) {
-            List<BpmAttendanceLocationDO> locations = locationMapper.selectByGroupId(groupId);
-            boolean inRange = false;
-            for (BpmAttendanceLocationDO loc : locations) {
-                if (loc.getLatitude() != null && loc.getLongitude() != null && loc.getRadius() != null) {
-                    double dist = distanceMeters(loc.getLatitude(), loc.getLongitude(),
-                            reqVO.getLatitude(), reqVO.getLongitude());
-                    if (dist <= loc.getRadius()) {
-                        inRange = true;
-                        break;
-                    }
-                }
+        // 0. 确定考勤日期（处理夜班跨天：下班打卡时间在凌晨，考勤日期应为前一天）
+        LocalDate attendanceDate = resolveAttendanceDate(userId, groupId, reqVO.getType(), now);
+
+        // 1.1 重复打卡校验：上班打卡只允许一次
+        if (reqVO.getType() == 1) {
+            List<BpmAttendanceRecordDO> existing = recordMapper.selectByUserIdAndDate(userId, attendanceDate);
+            boolean alreadyCheckIn = existing.stream().anyMatch(r -> r.getType() != null && r.getType() == 1);
+            if (alreadyCheckIn) {
+                throw exception(ATTENDANCE_RECORD_DUPLICATE);
             }
-            locationResult = inRange ? LOCATION_IN : LOCATION_OUT;
         }
 
-        // 3. 计算打卡状态（正常/迟到/早退），根据班次时间
+        // 1.1.1 外出打卡必须填写备注
+        if (reqVO.getType() == 3 && StrUtil.isBlank(reqVO.getRemark())) {
+            throw exception(ATTENDANCE_OUTSIDE_REMARK_REQUIRED);
+        }
+
+        // 1.2 防作弊校验（从数据库读取考勤组的防作弊配置）
+        if (groupId != null) {
+            BpmAttendanceAntiCheatDO antiCheat = antiCheatService.getAntiCheatByGroupId(groupId);
+            if (antiCheat != null) {
+                // 拍照打卡校验
+                if (Boolean.TRUE.equals(antiCheat.getRequirePhoto()) && StrUtil.isBlank(reqVO.getPhotoUrl())) {
+                    throw exception(ATTENDANCE_PHOTO_REQUIRED);
+                }
+                // 虚拟定位检测
+                if (Boolean.TRUE.equals(antiCheat.getDetectMockLocation())
+                        && Boolean.TRUE.equals(reqVO.getMockLocation())) {
+                    throw exception(ATTENDANCE_MOCK_LOCATION_DETECTED);
+                }
+            }
+        }
+
+        // 2. 判断定位是否在范围内
+        int locationResult = LOCATION_NONE;
+        if (reqVO.getLatitude() != null && reqVO.getLongitude() != null && groupId != null) {
+            List<BpmAttendanceLocationDO> locations = locationMapper.selectByGroupId(groupId);
+            if (!locations.isEmpty()) {
+                boolean inRange = false;
+                for (BpmAttendanceLocationDO loc : locations) {
+                    if (loc.getLatitude() != null && loc.getLongitude() != null) {
+                        int radius = loc.getRadius() != null ? loc.getRadius() : 0;
+                        double dist = distanceMeters(loc.getLatitude(), loc.getLongitude(),
+                                reqVO.getLatitude(), reqVO.getLongitude());
+                        if (dist <= radius) {
+                            inRange = true;
+                            break;
+                        }
+                    }
+                }
+                locationResult = inRange ? LOCATION_IN : LOCATION_OUT;
+            }
+        }
+
+        // 2.1 WiFi 校验：如果考勤组配置了 WiFi，则校验客户端上报的 WiFi MAC 是否匹配
+        boolean wifiValid = true;
+        if (groupId != null) {
+            List<BpmAttendanceWifiDO> wifiList = wifiMapper.selectByGroupId(groupId);
+            if (CollUtil.isNotEmpty(wifiList)) {
+                if (StrUtil.isNotBlank(reqVO.getWifiMac())) {
+                    wifiValid = wifiList.stream()
+                            .anyMatch(w -> StrUtil.equalsIgnoreCase(w.getMacAddress(), reqVO.getWifiMac()));
+                } else {
+                    // 配置了 WiFi 但客户端未上报 MAC，视为不匹配
+                    wifiValid = false;
+                }
+                // WiFi 匹配成功可视为位置合法（弥补 GPS 信号弱的场景）
+                if (wifiValid && locationResult != LOCATION_IN) {
+                    locationResult = LOCATION_IN;
+                }
+            }
+        }
+
+        // 3. 查找班次，计算打卡状态（正常/迟到/早退）
         int status = STATUS_NORMAL;
         BpmAttendanceShiftDO shift = null;
         if (groupId != null) {
-            BpmAttendanceScheduleDO schedule = scheduleMapper.selectByUserIdAndDate(userId, today);
+            BpmAttendanceScheduleDO schedule = scheduleMapper.selectByUserIdAndDate(userId, attendanceDate);
             shiftId = schedule != null && schedule.getShiftId() != null ? schedule.getShiftId() : null;
             if (shiftId == null) {
                 List<BpmAttendanceShiftDO> shifts = shiftMapper.selectByGroupId(groupId);
@@ -229,17 +344,44 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
         }
         if (shift != null) {
             LocalTime checkTime = now.toLocalTime();
+            int lateTolerance = shift.getLateMinutes() != null ? shift.getLateMinutes() : 0;
+            int earlyTolerance = shift.getEarlyMinutes() != null ? shift.getEarlyMinutes() : 0;
+
             if (reqVO.getType() == 1) {
-                // 上班打卡：晚于 checkInEnd 算迟到
+                // 上班打卡：超过 checkInTime + 容忍分钟数 算迟到
+                LocalTime lateThreshold = shift.getCheckInTime() != null
+                        ? shift.getCheckInTime().plusMinutes(lateTolerance) : null;
+                if (lateThreshold != null && checkTime.isAfter(lateThreshold)) {
+                    status = STATUS_LATE;
+                }
+                // 打卡时间窗口校验：早于 checkInStart 或晚于 checkInEnd 不允许打卡
+                if (shift.getCheckInStart() != null && checkTime.isBefore(shift.getCheckInStart())) {
+                    throw exception(ATTENDANCE_NOT_IN_CHECK_TIME);
+                }
                 if (shift.getCheckInEnd() != null && checkTime.isAfter(shift.getCheckInEnd())) {
+                    // 超过截止时间仍记录为迟到，但允许打卡
                     status = STATUS_LATE;
                 }
             } else if (reqVO.getType() == 2) {
-                // 下班打卡：早于 checkOutStart 算早退
-                if (shift.getCheckOutStart() != null && checkTime.isBefore(shift.getCheckOutStart())) {
+                // 下班打卡：早于 checkOutTime - 容忍分钟数 算早退
+                LocalTime earlyThreshold = shift.getCheckOutTime() != null
+                        ? shift.getCheckOutTime().minusMinutes(earlyTolerance) : null;
+                if (earlyThreshold != null && checkTime.isBefore(earlyThreshold)) {
                     status = STATUS_EARLY;
                 }
+                // 下班打卡时间窗口校验
+                if (shift.getCheckOutStart() != null && checkTime.isBefore(shift.getCheckOutStart())) {
+                    throw exception(ATTENDANCE_NOT_IN_CHECK_TIME);
+                }
+                if (shift.getCheckOutEnd() != null && checkTime.isAfter(shift.getCheckOutEnd())) {
+                    // 超过下班截止时间仍允许打卡，按正常记录
+                }
             }
+        }
+
+        // 3.1 位置范围外时标记为外勤打卡（status=5）
+        if (locationResult == LOCATION_OUT && status == STATUS_NORMAL) {
+            status = 5; // 外勤
         }
 
         // 4. 插入打卡记录
@@ -247,7 +389,7 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
                 .userId(userId)
                 .groupId(groupId)
                 .shiftId(shiftId)
-                .attendanceDate(today)
+                .attendanceDate(attendanceDate)
                 .type(reqVO.getType())
                 .checkTime(now)
                 .status(status)
@@ -264,15 +406,14 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
                 .build();
         recordMapper.insert(record);
 
-        // 4. 同步当日日汇总，使「我的统计」立即展示今日打卡数据（否则需等次日凌晨定时任务）
+        // 5. 同步当日日汇总（仅当前用户）
         try {
-            attendanceDailyService.calculateDailySummary(today);
+            attendanceDailyService.calculateDailySummaryForUser(userId, attendanceDate);
         } catch (Exception e) {
-            // 日汇总失败不影响打卡结果，仅打日志
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("[checkIn] 同步当日日汇总失败", e);
+            log.warn("[checkIn] 同步当日日汇总失败", e);
         }
 
-        // 5. 构建响应
+        // 6. 构建响应
         BpmAttendanceCheckInRespVO respVO = new BpmAttendanceCheckInRespVO();
         respVO.setId(record.getId());
         respVO.setType(reqVO.getType());

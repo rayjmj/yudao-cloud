@@ -932,7 +932,7 @@ public class SimpleModelUtils {
         if (ObjUtil.isNotNull(timeDuration)) {
             eventDefinition.setTimeDuration(timeDuration);
         }
-        if (ObjUtil.isNotNull(timeDuration)) {
+        if (ObjUtil.isNotNull(timeCycle)) {
             eventDefinition.setTimeCycle(timeCycle);
         }
         if (ObjUtil.isNotNull(timeDate)) {

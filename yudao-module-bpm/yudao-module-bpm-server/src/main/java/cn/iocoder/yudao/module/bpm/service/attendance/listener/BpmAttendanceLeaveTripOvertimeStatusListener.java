@@ -49,7 +49,10 @@ public class BpmAttendanceLeaveTripOvertimeStatusListener implements Application
         if (!PROCESS_KEYS.contains(event.getProcessDefinitionKey())) {
             return;
         }
+        // 仅处理审批通过；驳回/取消时请假/出差/加班不生效，无需回写
         if (!BpmProcessInstanceStatusEnum.APPROVE.getStatus().equals(event.getStatus())) {
+            log.debug("[onApplicationEvent] 流程 {} 状态 {}，跳过考勤回写",
+                    event.getId(), event.getStatus());
             return;
         }
         try {

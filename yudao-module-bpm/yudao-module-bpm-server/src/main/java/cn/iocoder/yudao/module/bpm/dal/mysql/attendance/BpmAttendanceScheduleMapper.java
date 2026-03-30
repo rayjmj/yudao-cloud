@@ -17,6 +17,12 @@ public interface BpmAttendanceScheduleMapper extends BaseMapperX<BpmAttendanceSc
                 .eq(BpmAttendanceScheduleDO::getScheduleDate, date));
     }
 
+    default List<BpmAttendanceScheduleDO> selectWorkDayUsersByDate(LocalDate date) {
+        return selectList(new LambdaQueryWrapperX<BpmAttendanceScheduleDO>()
+                .eq(BpmAttendanceScheduleDO::getScheduleDate, date)
+                .ne(BpmAttendanceScheduleDO::getShiftId, 0L)); // shiftId=0 表示休息
+    }
+
     default List<BpmAttendanceScheduleDO> selectByGroupIdAndDateRange(Long groupId, LocalDate start, LocalDate end) {
         return selectList(new LambdaQueryWrapperX<BpmAttendanceScheduleDO>()
                 .eq(BpmAttendanceScheduleDO::getGroupId, groupId)

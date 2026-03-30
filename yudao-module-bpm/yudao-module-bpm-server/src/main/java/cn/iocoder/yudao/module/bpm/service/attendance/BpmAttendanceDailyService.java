@@ -25,6 +25,16 @@ public interface BpmAttendanceDailyService {
     int calculateDailySummary(LocalDate date);
 
     /**
+     * 计算指定用户、指定日期的考勤日汇总（仅单人）
+     *
+     * <p>用于打卡后实时刷新该用户当日汇总，避免全量重算</p>
+     *
+     * @param userId 用户 ID
+     * @param date   日期
+     */
+    void calculateDailySummaryForUser(Long userId, LocalDate date);
+
+    /**
      * 设置指定用户、日期范围内的当日结果为请假/出差（BPM 审批通过后调用）
      *
      * @param userId 用户 ID
