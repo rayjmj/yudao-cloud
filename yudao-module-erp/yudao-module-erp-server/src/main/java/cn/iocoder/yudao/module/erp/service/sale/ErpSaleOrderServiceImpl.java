@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseRequirementService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,12 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     private ErpCustomerService customerService;
     @Resource
     private ErpAccountService accountService;
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.production.ErpWorkOrderService workOrderService;
+    @Resource
+    private ErpPurchaseRequirementService purchaseRequirementService;
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.stock.ErpStockService stockService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -157,6 +164,37 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
                 new ErpSaleOrderDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? SALE_ORDER_APPROVE_FAIL : SALE_ORDER_PROCESS_FAIL);
+        }
+
+        // 3. 审批通过时，根据产品类型自动分流
+        if (approve) {
+            autoDispatchSaleOrder(id);
+        }
+    }
+
+    private void autoDispatchSaleOrder(Long saleOrderId) {
+        ErpSaleOrderDO saleOrder = saleOrderMapper.selectById(saleOrderId);
+        List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(saleOrderId);
+
+        for (ErpSaleOrderItemDO item : items) {
+            ErpProductDO product = productService.getProduct(item.getProductId());
+
+            // 先检查成品库存
+            java.math.BigDecimal currentStock = stockService.getProductStock(item.getProductId(), null);
+            java.math.BigDecimal shortageQty = item.getCount().subtract(currentStock);
+
+            // 库存充足，无需生产或采购
+            if (shortageQty.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+
+            if (product.getProcurementType() != null && product.getProcurementType() == 1) {
+                // 自产品 → 库存不足时创建生产工单
+                workOrderService.createWorkOrderFromSaleOrder(saleOrderId, item.getProductId(), shortageQty);
+            } else {
+                // 外采品（默认）→ 库存不足时创建采购需求
+                purchaseRequirementService.createFromSaleOrder(saleOrderId, item.getProductId(), shortageQty);
+            }
         }
     }
 

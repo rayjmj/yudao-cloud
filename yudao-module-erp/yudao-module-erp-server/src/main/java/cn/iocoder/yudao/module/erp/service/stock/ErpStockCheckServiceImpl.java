@@ -14,9 +14,12 @@ import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockCheckMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import lombok.extern.slf4j.Slf4j;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -38,6 +41,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class ErpStockCheckServiceImpl implements ErpStockCheckService {
 
     @Resource
@@ -54,6 +58,10 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
     private ErpWarehouseService warehouseService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Autowired(required = false)
+    private ErpProductBatchService productBatchService;
+    @Autowired(required = false)
+    private ErpAutoVoucherService autoVoucherService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -136,7 +144,43 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     stockCheckItem.getProductId(), stockCheckItem.getWarehouseId(), count,
                     bizType, stockCheckItem.getCheckId(), stockCheckItem.getId(), stockCheck.getNo()));
+
+            // 3.1 批次联动：盘盈增加批次余量，盘亏扣减批次余量
+            if (stockCheckItem.getBatchId() != null && productBatchService != null) {
+                BigDecimal absCount = stockCheckItem.getCount().abs();
+                if (approve) {
+                    if (stockCheckItem.getCount().compareTo(BigDecimal.ZERO) > 0) {
+                        // 盘盈（实际 > 账面），增加批次余量
+                        productBatchService.addBatchRemainCount(stockCheckItem.getBatchId(), absCount);
+                    } else {
+                        // 盘亏（实际 < 账面），扣减批次余量
+                        productBatchService.deductBatchRemainCount(stockCheckItem.getBatchId(), absCount);
+                    }
+                } else {
+                    // 反审核：逆操作
+                    if (stockCheckItem.getCount().compareTo(BigDecimal.ZERO) > 0) {
+                        productBatchService.deductBatchRemainCount(stockCheckItem.getBatchId(), absCount);
+                    } else {
+                        productBatchService.addBatchRemainCount(stockCheckItem.getBatchId(), absCount);
+                    }
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve && autoVoucherService != null) {
+            try {
+                BigDecimal totalAmount = stockCheckItems.stream()
+                        .map(ErpStockCheckItemDO::getTotalPrice)
+                        .filter(java.util.Objects::nonNull)
+                        .map(BigDecimal::abs)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                autoVoucherService.createAutoVoucher("stock_check", stockCheck.getNo(), id,
+                        totalAmount, "库存盘点-" + stockCheck.getNo());
+            } catch (Exception e) {
+                log.warn("[updateStockCheckStatus] 盘点自动凭证生成失败，checkId={}", id, e);
+            }
+        }
     }
 
     private List<ErpStockCheckItemDO> validateStockCheckItems(List<ErpStockCheckSaveReqVO.Item> list) {

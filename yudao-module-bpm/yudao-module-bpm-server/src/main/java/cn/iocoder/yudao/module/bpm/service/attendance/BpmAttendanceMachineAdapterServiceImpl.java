@@ -4,6 +4,8 @@ import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceMachin
 import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.BpmAttendanceRecordDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceMachineMapper;
 import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.BpmAttendanceRecordMapper;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -31,6 +33,9 @@ public class BpmAttendanceMachineAdapterServiceImpl implements BpmAttendanceMach
 
     @Resource
     private BpmAttendanceRecordMapper attendanceRecordMapper;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
@@ -511,15 +516,18 @@ public class BpmAttendanceMachineAdapterServiceImpl implements BpmAttendanceMach
      *
      * 根据设备配置的 userMappingType 决定映射方式：
      * - user_id: PIN 直接就是系统用户 ID
-     * - work_no: PIN 是员工工号，需要查询用户表（TODO: 对接 AdminUserApi）
+     * - work_no: PIN 是员工工号（对应系统 username），通过 AdminUserApi 查询
      */
     private Long resolveUserId(BpmAttendanceMachineDO machine, String pin) {
         try {
             if ("work_no".equals(machine.getUserMappingType())) {
-
-                // return adminUserApi.getUserByWorkNo(pin).getId();
-                // 暂时直接解析为数字
-                return Long.parseLong(pin);
+                // 工号模式：PIN 对应系统用户的 username 字段
+                AdminUserRespDTO user = adminUserApi.getUserByUsername(pin).getCheckedData();
+                if (user != null) {
+                    return user.getId();
+                }
+                log.warn("[resolveUserId] 未找到工号对应的用户, machineId={}, pin={}", machine.getId(), pin);
+                return null;
             }
             // 默认: PIN 就是用户 ID
             return Long.parseLong(pin);

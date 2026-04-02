@@ -31,11 +31,16 @@ import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqB
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
 import cn.iocoder.yudao.module.crm.service.receivable.CrmReceivableService;
+import cn.iocoder.yudao.module.erp.api.compensation.ErpContractOrderCompensationApi;
+import cn.iocoder.yudao.module.erp.api.sale.ErpSaleOrderApi;
+import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleOrderCreateReqDTO;
+import cn.iocoder.yudao.module.system.api.sign.ElectronicSignApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -95,6 +100,12 @@ public class CrmContractServiceImpl implements CrmContractService {
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi bpmProcessInstanceApi;
+    @Resource
+    private ErpSaleOrderApi erpSaleOrderApi;
+    @Autowired(required = false)
+    private ElectronicSignApi electronicSignApi;
+    @Autowired(required = false)
+    private ErpContractOrderCompensationApi compensationApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -322,6 +333,84 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 2. 更新合同审批结果
         Integer auditStatus = convertBpmResultToAuditStatus(bpmResult);
         contractMapper.updateById(new CrmContractDO().setId(id).setAuditStatus(auditStatus));
+
+        // 3. 审批通过时，自动创建 ERP 销售订单
+        if (ObjUtil.equal(auditStatus, CrmAuditStatusEnum.APPROVE.getStatus())) {
+            createErpSaleOrderFromContract(contract);
+            // 4. 审批通过时，自动发起电子签署
+            initiateContractElectronicSign(contract);
+        }
+    }
+
+    // ======================= 合同 → ERP 销售订单 =======================
+
+    /**
+     * 合同审批通过后，自动创建 ERP 销售订单
+     *
+     * @param contract 合同
+     */
+    private void createErpSaleOrderFromContract(CrmContractDO contract) {
+        try {
+            // 1. 获取合同产品明细
+            List<CrmContractProductDO> contractProducts = contractProductMapper.selectListByContractId(contract.getId());
+            if (CollUtil.isEmpty(contractProducts)) {
+                log.warn("[createErpSaleOrderFromContract][contract({}) 无产品明细，跳过创建 ERP 销售订单]", contract.getId());
+                return;
+            }
+
+            // 2. 构建 ERP 销售订单创建请求
+            ErpSaleOrderCreateReqDTO createReqDTO = new ErpSaleOrderCreateReqDTO();
+            createReqDTO.setCustomerId(contract.getCustomerId());
+            createReqDTO.setContractId(contract.getId());
+            createReqDTO.setSourceType(2); // 2-合同自动
+            createReqDTO.setSaleUserId(contract.getOwnerUserId());
+            createReqDTO.setOrderTime(contract.getOrderDate());
+            createReqDTO.setRemark("CRM合同[" + contract.getNo() + "]审批通过自动创建");
+
+            // 3. 转换合同产品明细 → 销售订单明细
+            List<ErpSaleOrderCreateReqDTO.Item> items = convertList(contractProducts, product -> {
+                ErpSaleOrderCreateReqDTO.Item item = new ErpSaleOrderCreateReqDTO.Item();
+                item.setProductId(product.getProductId());
+                item.setCount(product.getCount());
+                item.setProductPrice(product.getContractPrice() != null ? product.getContractPrice() : product.getProductPrice());
+                return item;
+            });
+            createReqDTO.setItems(items);
+
+            // 4. 调用 ERP 创建销售订单
+            erpSaleOrderApi.createSaleOrder(createReqDTO);
+            log.info("[createErpSaleOrderFromContract][contract({}) 成功创建 ERP 销售订单]", contract.getId());
+        } catch (Exception e) {
+            // 创建失败，写入补偿表，由定时任务重试
+            log.error("[createErpSaleOrderFromContract][contract({}) 创建 ERP 销售订单失败，写入补偿表]", contract.getId(), e);
+            if (compensationApi != null) {
+                compensationApi.createCompensation(contract.getId(), e.getMessage());
+            }
+        }
+    }
+
+    // ======================= 合同 → 电子签署 =======================
+
+    /**
+     * 合同审批通过后，自动发起电子签署流程
+     *
+     * @param contract 合同
+     */
+    private void initiateContractElectronicSign(CrmContractDO contract) {
+        if (electronicSignApi == null) {
+            return;
+        }
+        try {
+            // 合同文档URL：约定为 /contract/pdf/{contractId}，由文件服务生成
+            String documentUrl = "/api/crm/contract/export-pdf?id=" + contract.getId();
+            electronicSignApi.createSignFlow("contract", contract.getId(), documentUrl);
+            // 更新合同签署状态为签署中
+            contractMapper.updateById(new CrmContractDO().setId(contract.getId()).setSignStatus(1));
+            log.info("[initiateContractElectronicSign][contract({}) 成功发起电子签署]", contract.getId());
+        } catch (Exception e) {
+            // 发起电子签署失败不影响合同审批流程，仅记录日志
+            log.error("[initiateContractElectronicSign][contract({}) 发起电子签署失败]", contract.getId(), e);
+        }
     }
 
     // ======================= 查询相关 =======================

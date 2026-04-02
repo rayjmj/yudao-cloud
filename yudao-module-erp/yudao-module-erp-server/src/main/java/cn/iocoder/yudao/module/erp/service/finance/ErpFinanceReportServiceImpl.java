@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpGlEntryDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpPeriodClosingDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpPeriodClosingMapper;
 import jakarta.annotation.Resource;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -272,6 +273,7 @@ public class ErpFinanceReportServiceImpl implements ErpFinanceReportService {
     }
 
     @Override
+    @Cacheable(value = "erp:finance:report:profit", key = "#fiscalYearId + ':' + #startDate + ':' + #endDate", unless = "#result == null")
     public ErpProfitLossRespVO getProfitLossReport(Long fiscalYearId, LocalDate startDate, LocalDate endDate) {
         // 1. 查询本期 GL Entry
         List<ErpGlEntryDO> entries = glEntryService.getEntriesByFiscalYear(fiscalYearId);
@@ -360,6 +362,7 @@ public class ErpFinanceReportServiceImpl implements ErpFinanceReportService {
     }
 
     @Override
+    @Cacheable(value = "erp:finance:report:balance", key = "#fiscalYearId + ':' + #endDate", unless = "#result == null")
     public ErpBalanceSheetRespVO getBalanceSheetReport(Long fiscalYearId, LocalDate endDate) {
         // 1. 查询 GL Entry
         List<ErpGlEntryDO> entries = glEntryService.getEntriesByFiscalYear(fiscalYearId);

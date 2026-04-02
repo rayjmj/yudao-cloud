@@ -105,4 +105,74 @@ public interface ErrorCodeConstants {
 
     // ========== 数据统计 1_020_014_000 ==========
 
+    // ========== CRM 经销商 1-020-300-000 ==========
+    ErrorCode DEALER_NOT_EXISTS = new ErrorCode(1_020_300_000, "经销商不存在");
+    ErrorCode DEALER_NOT_ENABLE = new ErrorCode(1_020_300_001, "经销商({})未启用");
+    ErrorCode DEALER_NO_DUPLICATE = new ErrorCode(1_020_300_002, "经销商编号({})已存在");
+
+    // ========== CRM 经销商价格政策 1-020-301-000 ==========
+    ErrorCode DEALER_PRICE_POLICY_NOT_EXISTS = new ErrorCode(1_020_301_000, "经销商价格政策不存在");
+
+    // ========== CRM 项目报备 1-020-302-000 ==========
+    ErrorCode DEALER_PROJECT_FILING_NOT_EXISTS = new ErrorCode(1_020_302_000, "项目报备不存在");
+    ErrorCode DEALER_PROJECT_FILING_NO_DUPLICATE = new ErrorCode(1_020_302_001, "报备编号({})已存在");
+    ErrorCode DEALER_PROJECT_FILING_UPDATE_FAIL_APPROVE = new ErrorCode(1_020_302_002, "项目报备({})已审核，无法修改");
+
+    // ========== CRM 注册证管理 1-020-320-000 ==========
+    ErrorCode REGISTRATION_CERT_NOT_EXISTS = new ErrorCode(1_020_320_000, "注册证不存在");
+    ErrorCode REGISTRATION_CERT_NO_DUPLICATE = new ErrorCode(1_020_320_001, "注册证编号({})已存在");
+
+    // ========== CRM UDI 追溯 1-020-321-000 ==========
+    ErrorCode UDI_TRACE_NOT_EXISTS = new ErrorCode(1_020_321_000, "UDI追溯记录不存在");
+    ErrorCode UDI_TRACE_CODE_DUPLICATE = new ErrorCode(1_020_321_001, "UDI码({})已存在");
+
+    // ========== CRM 经销商资质 1-020-322-000 ==========
+    ErrorCode DEALER_QUALIFICATION_NOT_EXISTS = new ErrorCode(1_020_322_000, "经销商资质不存在");
+
+    // ========== CRM 不良事件 1-020-323-000 ==========
+    ErrorCode ADVERSE_EVENT_NOT_EXISTS = new ErrorCode(1_020_323_000, "不良事件不存在");
+    ErrorCode ADVERSE_EVENT_NO_DUPLICATE = new ErrorCode(1_020_323_001, "不良事件编号({})已存在");
+
+    // ========== CRM 客户科室 1-020-310-000 ==========
+    ErrorCode CUSTOMER_DEPARTMENT_NOT_EXISTS = new ErrorCode(1_020_310_000, "客户科室不存在");
+
+    // ========== CRM 医师/KOL 1-020-311-000 ==========
+    ErrorCode DOCTOR_NOT_EXISTS = new ErrorCode(1_020_311_000, "医师/KOL不存在");
+
+    // ========== CRM 竞品动态 1-020-312-000 ==========
+    ErrorCode COMPETITOR_RECORD_NOT_EXISTS = new ErrorCode(1_020_312_000, "竞品动态记录不存在");
+
+    // ========== 学术活动 1-020-400-000 ==========
+    ErrorCode ACADEMIC_EVENT_NOT_EXISTS = new ErrorCode(1_020_400_000, "学术活动不存在");
+
+    // ========== 试戴片库存 1-020-401-000 ==========
+    ErrorCode DEMO_STOCK_NOT_EXISTS = new ErrorCode(1_020_401_000, "试戴片库存不存在");
+
+    // ========== 铺货记录 1-020-402-000 ==========
+    ErrorCode DEMO_RECORD_NOT_EXISTS = new ErrorCode(1_020_402_000, "铺货记录不存在");
+
+    // ========== 医师培训 1-020-403-000 ==========
+    ErrorCode TRAINING_NOT_EXISTS = new ErrorCode(1_020_403_000, "培训不存在");
+
+    // ========== 质量投诉 1-020-410-000 ==========
+    ErrorCode QUALITY_COMPLAINT_NOT_EXISTS = new ErrorCode(1_020_410_000, "质量投诉不存在");
+
+    // ========== 产品召回 1-020-411-000 ==========
+    ErrorCode PRODUCT_RECALL_NOT_EXISTS = new ErrorCode(1_020_411_000, "产品召回不存在");
+
+    // ========== 销售目标 1-020-420-000 ==========
+    ErrorCode SALES_TARGET_NOT_EXISTS = new ErrorCode(1_020_420_000, "销售目标不存在");
+
+    // ========== 提成规则 1-020-421-000 ==========
+    ErrorCode COMMISSION_RULE_NOT_EXISTS = new ErrorCode(1_020_421_000, "提成规则不存在");
+
+    // ========== 提成明细 1-020-422-000 ==========
+    ErrorCode COMMISSION_RECORD_NOT_EXISTS = new ErrorCode(1_020_422_000, "提成明细不存在");
+
+    // ========== 返利政策 1-020-423-000 ==========
+    ErrorCode REBATE_POLICY_NOT_EXISTS = new ErrorCode(1_020_423_000, "返利政策不存在");
+
+    // ========== 返利核算 1-020-424-000 ==========
+    ErrorCode REBATE_RECORD_NOT_EXISTS = new ErrorCode(1_020_424_000, "返利核算不存在");
+
 }

@@ -65,5 +65,9 @@ public class ErpStockInDO extends BaseDO {
      * 附件 URL
      */
     private String fileUrl;
+    /**
+     * 关联工单ID（生产完工入库）
+     */
+    private Long workOrderId;
 
 }

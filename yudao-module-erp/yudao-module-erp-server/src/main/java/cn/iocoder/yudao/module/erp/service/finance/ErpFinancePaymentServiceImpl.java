@@ -68,6 +68,8 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
     private ErpPurchaseInService purchaseInService;
     @Resource
     private ErpPurchaseReturnService purchaseReturnService;
+    @Resource
+    private ErpBudgetService budgetService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -158,6 +160,12 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         // 1.2 校验状态
         if (payment.getStatus().equals(status)) {
             throw exception(approve ? FINANCE_PAYMENT_APPROVE_FAIL : FINANCE_PAYMENT_PROCESS_FAIL);
+        }
+
+        // 1.3 审核通过时，预算控制检查（bizType=2 付款申请）
+        if (approve) {
+            budgetService.requireBudget(2, payment.getAccountId(),
+                    payment.getPaymentPrice(), null);
         }
 
         // 2. 更新状态

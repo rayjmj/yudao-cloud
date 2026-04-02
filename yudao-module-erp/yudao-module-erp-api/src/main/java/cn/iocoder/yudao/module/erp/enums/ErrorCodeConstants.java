@@ -75,6 +75,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_OUT_NOT_APPROVE = new ErrorCode(1_020_202_006, "销售出库单未审核，无法操作");
     ErrorCode SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED = new ErrorCode(1_020_202_007, "收款金额({})超过销售出库单总金额({})");
     ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT = new ErrorCode(1_020_202_008, "反审核失败，已存在对应的收款单");
+    ErrorCode SALE_OUT_APPROVE_FAIL_CREDIT_EXCEED = new ErrorCode(1_020_202_009, "审核失败，客户信用额度不足");
 
     // ========== ERP 销售退货（1-030-203-000） ==========
     ErrorCode SALE_RETURN_NOT_EXISTS = new ErrorCode(1_020_203_000, "销售退货单不存在");
@@ -205,7 +206,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     // ========== ERP 预算 1-030-706-000 ==========
     ErrorCode BUDGET_NOT_EXISTS = new ErrorCode(1_030_706_000, "预算不存在");
     ErrorCode BUDGET_DELETE_FAIL_APPROVE = new ErrorCode(1_030_706_001, "预算({})已审核，无法删除");
-    ErrorCode BUDGET_EXCEEDED = new ErrorCode(1_030_706_002, "科目({})在期间({})的实际发生额({})已超过预算额({})");
+    ErrorCode BUDGET_EXCEEDED = new ErrorCode(1_030_706_002, "科目({})在期间({})预算不足，申请金额({})超过剩余预算额({})");
 
     // ========== ERP 期末结转 1-030-707-000 ==========
     ErrorCode PERIOD_CLOSING_NOT_EXISTS = new ErrorCode(1_030_707_000, "期末结转记录不存在");
@@ -232,5 +233,72 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     // ========== ERP 银企对账 1-030-714-000 ==========
     ErrorCode BANK_RECONCILE_ALREADY_MATCHED = new ErrorCode(1_030_714_000, "该流水已完成对账");
     ErrorCode BANK_RECONCILE_AMOUNT_MISMATCH = new ErrorCode(1_030_714_001, "对账金额不匹配：流水金额({})，单据金额({})");
+
+    // ========== ERP 产品批次 1-030-800-000 ==========
+    ErrorCode PRODUCT_BATCH_NOT_EXISTS = new ErrorCode(1_030_800_000, "产品批次不存在");
+    ErrorCode PRODUCT_BATCH_NO_DUPLICATE = new ErrorCode(1_030_800_001, "批次号({})已存在");
+    ErrorCode PRODUCT_BATCH_DELETE_FAIL_HAS_STOCK = new ErrorCode(1_030_800_002, "批次({})仍有剩余库存，无法删除");
+    ErrorCode PRODUCT_BATCH_LOCKED = new ErrorCode(1_030_800_003, "批次({})已锁定，无法出库");
+    ErrorCode PRODUCT_BATCH_REMAIN_NOT_ENOUGH = new ErrorCode(1_030_800_004, "批次({})剩余数量({})不足，需要出库数量({})");
+    ErrorCode PRODUCT_BATCH_EXPIRED = new ErrorCode(1_030_800_005, "批次({})已过有效期，无法出库");
+
+    // ========== ERP 仓库库位 1-030-810-000 ==========
+    ErrorCode WAREHOUSE_LOCATION_NOT_EXISTS = new ErrorCode(1_030_810_000, "仓库库位不存在");
+    ErrorCode WAREHOUSE_LOCATION_CODE_DUPLICATE = new ErrorCode(1_030_810_001, "库位编码({})已存在");
+    ErrorCode WAREHOUSE_LOCATION_NOT_ENABLE = new ErrorCode(1_030_810_002, "库位({})未启用");
+    ErrorCode WAREHOUSE_LOCATION_CAPACITY_EXCEED = new ErrorCode(1_030_810_003, "库位({})容量不足，剩余容量({})，需要容量({})");
+
+    // ========== ERP 产品价目 1-030-820-000 ==========
+    ErrorCode PRODUCT_PRICE_NOT_EXISTS = new ErrorCode(1_030_820_000, "产品价目不存在");
+    ErrorCode PRODUCT_PRICE_BELOW_FLOOR = new ErrorCode(1_030_820_001, "售价({})低于底价({})，需走特价审批");
+
+    // ========== ERP 检验模板 1-030-830-000 ==========
+    ErrorCode QUALITY_TEMPLATE_NOT_EXISTS = new ErrorCode(1_030_830_000, "检验模板不存在");
+
+    // ========== ERP 检验单 1-030-831-000 ==========
+    ErrorCode QUALITY_INSPECTION_NOT_EXISTS = new ErrorCode(1_030_831_000, "检验单不存在");
+    ErrorCode QUALITY_INSPECTION_NO_EXISTS = new ErrorCode(1_030_831_001, "生成检验单号失败，请重新提交");
+    ErrorCode QUALITY_INSPECTION_RESULT_NOT_PASS = new ErrorCode(1_030_831_002, "检验不合格，无法继续操作");
+
+    // ========== ERP 发票 1-030-840-000 ==========
+    ErrorCode INVOICE_NOT_EXISTS = new ErrorCode(1_030_840_000, "发票不存在");
+    ErrorCode INVOICE_APPLY_NOT_EXISTS = new ErrorCode(1_030_840_001, "开票申请不存在");
+
+    // ========== ERP 汇率 1-030-850-000 ==========
+    ErrorCode CURRENCY_EXCHANGE_RATE_NOT_EXISTS = new ErrorCode(1_030_850_000, "汇率记录不存在");
+
+    // ========== ERP 税率模板 1-030-860-000 ==========
+    ErrorCode TAX_TEMPLATE_NOT_EXISTS = new ErrorCode(1_030_860_000, "税率模板不存在");
+
+    // ========== ERP 账簿 1-030-870-000 ==========
+    ErrorCode FINANCE_BOOK_NOT_EXISTS = new ErrorCode(1_030_870_000, "账簿不存在");
+
+    // ========== ERP 会计维度 1-030-880-000 ==========
+    ErrorCode ACCOUNTING_DIMENSION_NOT_EXISTS = new ErrorCode(1_030_880_000, "会计维度不存在");
+    ErrorCode ACCOUNTING_DIMENSION_VALUE_NOT_EXISTS = new ErrorCode(1_030_880_001, "维度值不存在");
+
+    // ========== ERP BOM物料清单 1-030-900-000 ==========
+    ErrorCode BOM_NOT_EXISTS = new ErrorCode(1_030_900_000, "BOM不存在");
+    ErrorCode BOM_NO_EXISTS = new ErrorCode(1_030_900_001, "生成BOM编号失败，请重新提交");
+    ErrorCode BOM_DELETE_FAIL_HAS_WORK_ORDER = new ErrorCode(1_030_900_002, "BOM({})已被生产工单引用，无法删除");
+
+    // ========== ERP 生产工单 1-030-901-000 ==========
+    ErrorCode WORK_ORDER_NOT_EXISTS = new ErrorCode(1_030_901_000, "生产工单不存在");
+    ErrorCode WORK_ORDER_NO_EXISTS = new ErrorCode(1_030_901_001, "生成工单编号失败，请重新提交");
+    ErrorCode WORK_ORDER_STATUS_INVALID = new ErrorCode(1_030_901_002, "工单状态不允许此操作");
+    ErrorCode WORK_ORDER_NO_BOM = new ErrorCode(1_030_901_003, "产品({})未配置BOM，无法创建生产工单");
+
+    // ========== ERP 领料出库 1-030-902-000 ==========
+    ErrorCode MATERIAL_PICKING_NOT_EXISTS = new ErrorCode(1_030_902_000, "领料单不存在");
+    ErrorCode MATERIAL_PICKING_NO_EXISTS = new ErrorCode(1_030_902_001, "生成领料单号失败，请重新提交");
+    ErrorCode MATERIAL_PICKING_STATUS_INVALID = new ErrorCode(1_030_902_002, "领料单状态不允许此操作");
+
+    // ========== ERP 合同订单补偿 1-030-903-000 ==========
+    ErrorCode CONTRACT_ORDER_COMPENSATION_NOT_EXISTS = new ErrorCode(1_030_903_000, "合同订单补偿记录不存在");
+
+    // ========== ERP 签收确认 1-030-904-000 ==========
+    ErrorCode DELIVERY_CONFIRMATION_NOT_EXISTS = new ErrorCode(1_030_904_000, "签收确认记录不存在");
+    ErrorCode DELIVERY_CONFIRMATION_TOKEN_INVALID = new ErrorCode(1_030_904_001, "签收令牌无效或已过期");
+    ErrorCode DELIVERY_CONFIRMATION_ALREADY_CONFIRMED = new ErrorCode(1_030_904_002, "该出库单已签收确认");
 
 }

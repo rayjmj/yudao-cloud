@@ -217,4 +217,58 @@ public interface ErrorCodeConstants {
     // ========== 群聊通话 1-002-036-000 ==========
     ErrorCode GROUP_CALL_NOT_EXISTS = new ErrorCode(1_002_036_000, "群通话不存在");
     ErrorCode GROUP_CALL_ALREADY_ENDED = new ErrorCode(1_002_036_001, "群通话已结束");
+
+    // ========== HR 员工档案 1-002-040-000 ==========
+    ErrorCode HR_EMPLOYEE_NOT_EXISTS = new ErrorCode(1_002_040_000, "员工档案不存在");
+
+    // ========== HR 绩效方案 1-002-041-000 ==========
+    ErrorCode HR_PERFORMANCE_SCHEME_NOT_EXISTS = new ErrorCode(1_002_041_000, "绩效方案不存在");
+
+    // ========== HR 绩效指标 1-002-042-000 ==========
+    ErrorCode HR_PERFORMANCE_INDICATOR_NOT_EXISTS = new ErrorCode(1_002_042_000, "绩效指标不存在");
+
+    // ========== HR 绩效评分 1-002-043-000 ==========
+    ErrorCode HR_PERFORMANCE_SCORE_NOT_EXISTS = new ErrorCode(1_002_043_000, "绩效评分不存在");
+
+    // ========== HR 薪资结构 1-002-044-000 ==========
+    ErrorCode HR_SALARY_STRUCTURE_NOT_EXISTS = new ErrorCode(1_002_044_000, "薪资结构不存在");
+
+    // ========== HR 社保方案 1-002-045-000 ==========
+    ErrorCode HR_SOCIAL_INSURANCE_SCHEME_NOT_EXISTS = new ErrorCode(1_002_045_000, "社保方案不存在");
+
+    // ========== HR 员工薪资档案 1-002-046-000 ==========
+    ErrorCode HR_EMPLOYEE_SALARY_NOT_EXISTS = new ErrorCode(1_002_046_000, "员工薪资档案不存在");
+
+    // ========== HR 月度薪资 1-002-047-000 ==========
+    ErrorCode HR_SALARY_RECORD_NOT_EXISTS = new ErrorCode(1_002_047_000, "月度薪资记录不存在");
+
+    // ========== HR 招聘需求 1-002-048-000 ==========
+    ErrorCode HR_RECRUITMENT_DEMAND_NOT_EXISTS = new ErrorCode(1_002_048_000, "招聘需求不存在");
+
+    // ========== HR 候选人 1-002-049-000 ==========
+    ErrorCode HR_CANDIDATE_NOT_EXISTS = new ErrorCode(1_002_049_000, "候选人不存在");
+
+    // ========== HR 培训计划 1-002-050-000 ==========
+    ErrorCode HR_TRAINING_PLAN_NOT_EXISTS = new ErrorCode(1_002_050_000, "培训计划不存在");
+
+    // ========== HR 培训课程 1-002-051-000 ==========
+    ErrorCode HR_TRAINING_COURSE_NOT_EXISTS = new ErrorCode(1_002_051_000, "培训课程不存在");
+
+    // ========== OA 费用报销 1-002-055-000 ==========
+    ErrorCode OA_EXPENSE_NOT_EXISTS = new ErrorCode(1_002_055_000, "费用报销不存在");
+
+    // ========== OA 付款申请 1-002-056-000 ==========
+    ErrorCode OA_PAYMENT_REQUEST_NOT_EXISTS = new ErrorCode(1_002_056_000, "付款申请不存在");
+
+    // ========== OA 固定资产 1-002-057-000 ==========
+    ErrorCode OA_FIXED_ASSET_NOT_EXISTS = new ErrorCode(1_002_057_000, "固定资产不存在");
+
+    // ========== OA 用印申请 1-002-058-000 ==========
+    ErrorCode OA_SEAL_NOT_EXISTS = new ErrorCode(1_002_058_000, "用印申请不存在");
+
+    // ========== OA 证照管理 1-002-059-000 ==========
+    ErrorCode OA_CERTIFICATE_NOT_EXISTS = new ErrorCode(1_002_059_000, "证照不存在");
+
+    // ========== 员工异动 1-002-060-000 ==========
+    ErrorCode HR_EMPLOYEE_TRANSFER_NOT_EXISTS = new ErrorCode(1_002_060_000, "员工异动记录不存在");
 }

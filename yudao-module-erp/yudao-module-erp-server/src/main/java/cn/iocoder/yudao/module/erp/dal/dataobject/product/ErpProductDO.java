@@ -81,5 +81,13 @@ public class ErpProductDO extends BaseDO {
      * 最低价格，单位：元
      */
     private BigDecimal minPrice;
+    /**
+     * 采购类型：1-自产 2-外采 3-委外加工
+     */
+    private Integer procurementType;
+    /**
+     * BOM编号（自产品必填）
+     */
+    private Long bomId;
 
 }

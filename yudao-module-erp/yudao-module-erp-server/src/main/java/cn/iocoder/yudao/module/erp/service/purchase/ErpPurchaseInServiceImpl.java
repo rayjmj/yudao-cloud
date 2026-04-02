@@ -17,8 +17,10 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpProductBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -63,6 +65,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpProductBatchService productBatchService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -182,7 +188,25 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
                     bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+            // 批次联动：入库增加批次余量，反审核扣减
+            if (purchaseInItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.addBatchRemainCount(purchaseInItem.getBatchId(), purchaseInItem.getCount());
+                } else {
+                    productBatchService.deductBatchRemainCount(purchaseInItem.getBatchId(), purchaseInItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve) {
+            BigDecimal totalAmount = purchaseInItems.stream()
+                    .map(ErpPurchaseInItemDO::getTotalPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            autoVoucherService.createAutoVoucher("purchase_in", purchaseIn.getNo(), id,
+                    totalAmount, "采购入库-" + purchaseIn.getNo());
+        }
     }
 
     @Override

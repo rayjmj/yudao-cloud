@@ -7,6 +7,9 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.record.ErpStockReco
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockRecordDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * ERP 产品库存明细 Mapper
  *
@@ -22,6 +25,17 @@ public interface ErpStockRecordMapper extends BaseMapperX<ErpStockRecordDO> {
                 .likeIfPresent(ErpStockRecordDO::getBizNo, reqVO.getBizNo())
                 .betweenIfPresent(ErpStockRecordDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(ErpStockRecordDO::getId));
+    }
+
+    default List<ErpStockRecordDO> selectListByProductId(Long productId) {
+        return selectList(ErpStockRecordDO::getProductId, productId);
+    }
+
+    default List<ErpStockRecordDO> selectListByDateRange(LocalDateTime startTime, LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapperX<ErpStockRecordDO>()
+                .ge(ErpStockRecordDO::getCreateTime, startTime)
+                .le(ErpStockRecordDO::getCreateTime, endTime)
+                .orderByAsc(ErpStockRecordDO::getId));
     }
 
 }

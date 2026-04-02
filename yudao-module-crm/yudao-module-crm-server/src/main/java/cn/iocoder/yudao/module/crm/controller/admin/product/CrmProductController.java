@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.crm.controller.admin.product.vo.product.CrmProduc
 import cn.iocoder.yudao.module.crm.dal.dataobject.product.CrmProductDO;
 import cn.iocoder.yudao.module.crm.enums.product.CrmProductStatusEnum;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
+import cn.iocoder.yudao.module.erp.api.stock.ErpStockApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.fhs.core.trans.anno.TransMethodResult;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,12 +21,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
@@ -42,6 +45,8 @@ public class CrmProductController {
     private CrmProductService productService;
     @Resource
     private AdminUserApi adminUserApi;
+    @Autowired(required = false)
+    private ErpStockApi erpStockApi;
 
     @PostMapping("/create")
     @Operation(summary = "创建产品")
@@ -105,6 +110,22 @@ public class CrmProductController {
         // 导出 Excel
         ExcelUtils.write(response, "产品.xls", "数据", CrmProductRespVO.class,
                 TranslateUtils.translate(BeanUtils.toBean(list, CrmProductRespVO.class)));
+    }
+
+    @GetMapping("/erp-stock")
+    @Operation(summary = "查询产品的 ERP 实时库存")
+    @Parameter(name = "id", description = "CRM 产品编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('crm:product:query')")
+    public CommonResult<BigDecimal> getProductErpStock(@RequestParam("id") Long id) {
+        CrmProductDO product = productService.getProduct(id);
+        if (product == null || product.getErpProductId() == null) {
+            return success(BigDecimal.ZERO);
+        }
+        if (erpStockApi == null) {
+            return success(BigDecimal.ZERO);
+        }
+        BigDecimal stockCount = erpStockApi.getStockCount(product.getErpProductId()).getCheckedData();
+        return success(stockCount != null ? stockCount : BigDecimal.ZERO);
     }
 
 }

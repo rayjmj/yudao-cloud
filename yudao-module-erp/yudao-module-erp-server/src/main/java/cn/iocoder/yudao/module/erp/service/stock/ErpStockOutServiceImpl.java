@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockOutMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
@@ -57,6 +58,10 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
     private ErpCustomerService customerService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpProductBatchService productBatchService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -132,7 +137,25 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     stockOutItem.getProductId(), stockOutItem.getWarehouseId(), count,
                     bizType, stockOutItem.getOutId(), stockOutItem.getId(), stockOut.getNo()));
+            // 批次联动：出库扣减批次余量，反审核恢复
+            if (stockOutItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.deductBatchRemainCount(stockOutItem.getBatchId(), stockOutItem.getCount());
+                } else {
+                    productBatchService.addBatchRemainCount(stockOutItem.getBatchId(), stockOutItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve) {
+            BigDecimal totalAmount = stockOutItems.stream()
+                    .map(ErpStockOutItemDO::getTotalPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            autoVoucherService.createAutoVoucher("stock_out", stockOut.getNo(), id,
+                    totalAmount, "其他出库-" + stockOut.getNo());
+        }
     }
 
     private List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {

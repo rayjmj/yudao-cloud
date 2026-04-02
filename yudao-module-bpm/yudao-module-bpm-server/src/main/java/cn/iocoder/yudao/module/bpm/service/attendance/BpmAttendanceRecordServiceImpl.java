@@ -8,8 +8,10 @@ import cn.iocoder.yudao.module.bpm.controller.admin.attendance.vo.*;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.attendance.*;
 import cn.iocoder.yudao.module.bpm.dal.mysql.attendance.*;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.crm.api.business.CrmBusinessApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +64,9 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Autowired(required = false)
+    private CrmBusinessApi crmBusinessApi;
 
     /** 定位结果：0=范围内，1=范围外，2=无法定位 */
     private static final int LOCATION_IN = 0;
@@ -411,6 +416,15 @@ public class BpmAttendanceRecordServiceImpl implements BpmAttendanceRecordServic
             attendanceDailyService.calculateDailySummaryForUser(userId, attendanceDate);
         } catch (Exception e) {
             log.warn("[checkIn] 同步当日日汇总失败", e);
+        }
+
+        // 5.1 人业集成：考勤打卡 → 自动创建商机（仅上班打卡）
+        if (reqVO.getType() == 1 && crmBusinessApi != null) {
+            try {
+                crmBusinessApi.createBusinessFromAttendance(userId, null, reqVO.getAddress());
+            } catch (Exception e) {
+                log.warn("[checkIn] 自动创建商机失败", e);
+            }
         }
 
         // 6. 构建响应

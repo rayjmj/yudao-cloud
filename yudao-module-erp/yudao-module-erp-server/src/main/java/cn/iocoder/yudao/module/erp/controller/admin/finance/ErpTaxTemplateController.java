@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpTaxTemplateDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpTaxTemplateMapper;
+import cn.iocoder.yudao.module.erp.service.finance.ErpTaxTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,21 +26,22 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class ErpTaxTemplateController {
 
     @Resource
+    private ErpTaxTemplateService taxTemplateService;
+    @Resource
     private ErpTaxTemplateMapper taxTemplateMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建税率模板")
     @PreAuthorize("@ss.hasPermission('erp:tax-template:create')")
     public CommonResult<Long> createTaxTemplate(@Valid @RequestBody ErpTaxTemplateDO createReq) {
-        taxTemplateMapper.insert(createReq);
-        return success(createReq.getId());
+        return success(taxTemplateService.createTaxTemplate(createReq));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新税率模板")
     @PreAuthorize("@ss.hasPermission('erp:tax-template:update')")
     public CommonResult<Boolean> updateTaxTemplate(@Valid @RequestBody ErpTaxTemplateDO updateReq) {
-        taxTemplateMapper.updateById(updateReq);
+        taxTemplateService.updateTaxTemplate(updateReq);
         return success(true);
     }
 
@@ -48,7 +50,7 @@ public class ErpTaxTemplateController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:tax-template:delete')")
     public CommonResult<Boolean> deleteTaxTemplate(@RequestParam("id") Long id) {
-        taxTemplateMapper.deleteById(id);
+        taxTemplateService.deleteTaxTemplate(id);
         return success(true);
     }
 
@@ -57,7 +59,7 @@ public class ErpTaxTemplateController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:tax-template:query')")
     public CommonResult<ErpTaxTemplateDO> getTaxTemplate(@RequestParam("id") Long id) {
-        return success(taxTemplateMapper.selectById(id));
+        return success(taxTemplateService.getTaxTemplate(id));
     }
 
     @GetMapping("/page")
@@ -74,7 +76,7 @@ public class ErpTaxTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得已启用的税率模板列表")
     public CommonResult<List<ErpTaxTemplateDO>> getTaxTemplateSimpleList() {
-        return success(taxTemplateMapper.selectSimpleList());
+        return success(taxTemplateService.getSimpleList());
     }
 
 }

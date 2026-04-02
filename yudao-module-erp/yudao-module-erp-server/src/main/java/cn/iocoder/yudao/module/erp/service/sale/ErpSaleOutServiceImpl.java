@@ -7,7 +7,9 @@ import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.invoice.ErpInvoiceApplySaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
@@ -17,10 +19,14 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpInvoiceApplyService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpProductBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.crm.api.customer.CrmCustomerApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -63,9 +69,19 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpInvoiceApplyService invoiceApplyService;
+    @Resource
+    private ErpCustomerService customerService;
+    @Resource
+    private ErpProductBatchService productBatchService;
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private CrmCustomerApi crmCustomerApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -173,6 +189,14 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (!approve && saleOut.getReceiptPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT);
         }
+        // 1.4 审核通过时，校验客户信用额度
+        if (approve) {
+            Boolean creditValid = crmCustomerApi.validateCustomerCredit(
+                    saleOut.getCustomerId(), saleOut.getTotalPrice()).getCheckedData();
+            if (!creditValid) {
+                throw exception(SALE_OUT_APPROVE_FAIL_CREDIT_EXCEED);
+            }
+        }
 
         // 2. 更新状态
         int updateCount = saleOutMapper.updateByIdAndStatus(id, saleOut.getStatus(),
@@ -190,7 +214,44 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     saleOutItem.getProductId(), saleOutItem.getWarehouseId(), count,
                     bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo()));
+            // 批次联动：出库扣减批次余量，反审核恢复
+            if (saleOutItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.deductBatchRemainCount(saleOutItem.getBatchId(), saleOutItem.getCount());
+                } else {
+                    productBatchService.addBatchRemainCount(saleOutItem.getBatchId(), saleOutItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，增加客户已用信用额度；反审核时，扣减已用信用额度
+        if (approve) {
+            crmCustomerApi.addUsedCredit(saleOut.getCustomerId(), saleOut.getTotalPrice());
+        } else {
+            crmCustomerApi.deductUsedCredit(saleOut.getCustomerId(), saleOut.getTotalPrice());
+        }
+
+        // 5. 审核通过时，自动生成会计凭证
+        if (approve) {
+            autoVoucherService.createAutoVoucher("sale_out", saleOut.getNo(), id,
+                    saleOut.getTotalPrice(), "销售出库-" + saleOut.getNo());
+        }
+
+        // 6. 审核通过时，自动生成开票申请草稿（状态=0 待审核）
+        if (approve) {
+            ErpCustomerDO customer = customerService.getCustomer(saleOut.getCustomerId());
+            if (customer != null) {
+                ErpInvoiceApplySaveReqVO applyReq = new ErpInvoiceApplySaveReqVO();
+                applyReq.setApplyType(1); // 1-销售开票
+                applyReq.setOrderId(saleOut.getOrderId());
+                applyReq.setPartnerId(saleOut.getCustomerId());
+                applyReq.setApplyAmount(saleOut.getTotalPrice());
+                applyReq.setInvoiceTitle(customer.getName());
+                applyReq.setTaxNo(customer.getTaxNo() != null ? customer.getTaxNo() : "");
+                applyReq.setRemark("销售出库[" + saleOut.getNo() + "]审核通过自动生成");
+                invoiceApplyService.createApply(applyReq);
+            }
+        }
     }
 
     @Override

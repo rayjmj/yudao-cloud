@@ -81,6 +81,11 @@ public interface AdminUserApi extends AutoTransable<AdminUserRespDTO> {
     @Parameter(name = "ids", description = "用户编号数组", example = "3,5", required = true)
     CommonResult<Boolean> validateUserList(@RequestParam("ids") Collection<Long> ids);
 
+    @GetMapping(PREFIX + "/get-by-username")
+    @Operation(summary = "通过用户名查询用户")
+    @Parameter(name = "username", description = "用户名（工号）", example = "admin", required = true)
+    CommonResult<AdminUserRespDTO> getUserByUsername(@RequestParam("username") String username);
+
     @Override
     @FeignIgnore
     default List<AdminUserRespDTO> selectByIds(List<?> ids) {

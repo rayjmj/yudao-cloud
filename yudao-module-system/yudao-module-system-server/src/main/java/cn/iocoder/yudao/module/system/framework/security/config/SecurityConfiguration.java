@@ -34,6 +34,8 @@ public class SecurityConfiguration {
                 registry.requestMatchers(buildAdminApi("/system/agreement/get-by-type")).permitAll();
                 // OIDC Discovery（供 DataEase 等 RP 发现 Yudao IdP 端点，无需登录）
                 registry.requestMatchers(buildAdminApi("/system/oauth2/.well-known/openid-configuration")).permitAll();
+                // 电子签章第三方平台回调（无需登录）
+                registry.requestMatchers(buildAdminApi("/system/electronic-sign/callback/**")).permitAll();
                 // RPC 服务的安全配置
                 registry.requestMatchers(ApiConstants.PREFIX + "/**").permitAll();
             }

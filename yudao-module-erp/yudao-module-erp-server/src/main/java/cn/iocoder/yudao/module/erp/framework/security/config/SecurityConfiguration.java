@@ -31,6 +31,8 @@ public class SecurityConfiguration {
                 registry.requestMatchers("/druid/**").permitAll();
                 // RPC 服务的安全配置
                 registry.requestMatchers(ApiConstants.PREFIX + "/**").permitAll();
+                // H5 签收确认接口（经销商使用，不需要登录）
+                registry.requestMatchers("/app/delivery-confirm/**").permitAll();
             }
 
         };

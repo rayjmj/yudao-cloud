@@ -180,4 +180,30 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectCount(query);
     }
 
+    /**
+     * 原子增加已用信用额度（SQL 级 SET used_credit = used_credit + amount，避免并发竞态）
+     *
+     * @param id     客户ID
+     * @param amount 增加金额
+     * @return 影响行数
+     */
+    default int addUsedCreditAtomic(Long id, java.math.BigDecimal amount) {
+        return update(null, new LambdaUpdateWrapper<CrmCustomerDO>()
+                .eq(CrmCustomerDO::getId, id)
+                .setSql("used_credit = IFNULL(used_credit, 0) + " + amount));
+    }
+
+    /**
+     * 原子扣减已用信用额度（SQL 级 SET used_credit = MAX(0, used_credit - amount)，避免并发竞态）
+     *
+     * @param id     客户ID
+     * @param amount 扣减金额
+     * @return 影响行数
+     */
+    default int deductUsedCreditAtomic(Long id, java.math.BigDecimal amount) {
+        return update(null, new LambdaUpdateWrapper<CrmCustomerDO>()
+                .eq(CrmCustomerDO::getId, id)
+                .setSql("used_credit = GREATEST(0, IFNULL(used_credit, 0) - " + amount + ")"));
+    }
+
 }

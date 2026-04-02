@@ -48,6 +48,10 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
         return update(null, updateWrapper);
     }
 
+    default List<ErpStockDO> selectListByProductId(Long productId) {
+        return selectList(ErpStockDO::getProductId, productId);
+    }
+
     default BigDecimal selectSumByProductId(Long productId) {
         // SQL sum 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<ErpStockDO>()

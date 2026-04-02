@@ -86,6 +86,18 @@ public class ErpSaleOutItemDO extends BaseDO {
      * taxPrice = totalPrice * taxPercent
      */
     private BigDecimal taxPrice;
+    /**
+     * 批次编号
+     *
+     * 关联 ErpProductBatchDO#getId()
+     */
+    private Long batchId;
+    /**
+     * 库位编号
+     *
+     * 关联 ErpWarehouseLocationDO#getId()
+     */
+    private Long locationId;
 
     /**
      * 备注

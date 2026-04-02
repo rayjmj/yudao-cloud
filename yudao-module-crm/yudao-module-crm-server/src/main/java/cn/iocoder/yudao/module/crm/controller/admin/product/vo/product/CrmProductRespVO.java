@@ -81,4 +81,7 @@ public class CrmProductRespVO implements VO {
     @ExcelProperty("更新时间")
     private LocalDateTime updateTime;
 
+    @Schema(description = "ERP 产品编号（关联 ERP 产品主数据）", example = "1024")
+    private Long erpProductId;
+
 }

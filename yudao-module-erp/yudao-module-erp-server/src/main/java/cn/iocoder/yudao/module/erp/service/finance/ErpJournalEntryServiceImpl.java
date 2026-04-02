@@ -13,6 +13,8 @@ import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpJournalEntryMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import jakarta.annotation.Resource;
+
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -160,7 +162,7 @@ public class ErpJournalEntryServiceImpl implements ErpJournalEntryService {
             journalEntryMapper.updateById(ErpJournalEntryDO.builder()
                     .id(id)
                     .status(ErpAuditStatus.APPROVE.getStatus())
-                    .auditorId(existing.getFinanceUserId()) // TODO: 应从当前登录用户获取
+                    .auditorId(getLoginUserId())
                     .auditTime(LocalDateTime.now())
                     .build());
         }

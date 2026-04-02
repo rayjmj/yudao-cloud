@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceBookDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinanceBookMapper;
+import cn.iocoder.yudao.module.erp.service.finance.ErpFinanceBookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,21 +26,22 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class ErpFinanceBookController {
 
     @Resource
+    private ErpFinanceBookService financeBookService;
+    @Resource
     private ErpFinanceBookMapper financeBookMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建账簿")
     @PreAuthorize("@ss.hasPermission('erp:finance-book:create')")
     public CommonResult<Long> createFinanceBook(@Valid @RequestBody ErpFinanceBookDO createReq) {
-        financeBookMapper.insert(createReq);
-        return success(createReq.getId());
+        return success(financeBookService.createFinanceBook(createReq));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新账簿")
     @PreAuthorize("@ss.hasPermission('erp:finance-book:update')")
     public CommonResult<Boolean> updateFinanceBook(@Valid @RequestBody ErpFinanceBookDO updateReq) {
-        financeBookMapper.updateById(updateReq);
+        financeBookService.updateFinanceBook(updateReq);
         return success(true);
     }
 
@@ -48,7 +50,7 @@ public class ErpFinanceBookController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:finance-book:delete')")
     public CommonResult<Boolean> deleteFinanceBook(@RequestParam("id") Long id) {
-        financeBookMapper.deleteById(id);
+        financeBookService.deleteFinanceBook(id);
         return success(true);
     }
 
@@ -57,7 +59,7 @@ public class ErpFinanceBookController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:finance-book:query')")
     public CommonResult<ErpFinanceBookDO> getFinanceBook(@RequestParam("id") Long id) {
-        return success(financeBookMapper.selectById(id));
+        return success(financeBookService.getFinanceBook(id));
     }
 
     @GetMapping("/page")
@@ -73,7 +75,7 @@ public class ErpFinanceBookController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得已启用的账簿列表")
     public CommonResult<List<ErpFinanceBookDO>> getFinanceBookSimpleList() {
-        return success(financeBookMapper.selectSimpleList());
+        return success(financeBookService.getSimpleList());
     }
 
 }

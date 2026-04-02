@@ -53,4 +53,7 @@ public class CrmProductSaveReqVO {
     @NotNull(message = "负责人的用户编号不能为空")
     private Long ownerUserId;
 
+    @Schema(description = "ERP 产品编号（关联 ERP 产品主数据）", example = "1024")
+    private Long erpProductId;
+
 }

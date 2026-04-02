@@ -77,5 +77,21 @@ public class ErpStockRecordDO extends BaseDO {
      * 例如说：{@link ErpStockInDO#getNo()}
      */
     private String bizNo;
+    /**
+     * 批次编号
+     *
+     * 关联 {@link ErpProductBatchDO#getId()}
+     */
+    private Long batchId;
+    /**
+     * 库位编号
+     *
+     * 关联 {@link ErpWarehouseLocationDO#getId()}
+     */
+    private Long locationId;
+    /**
+     * 合计金额，单位：元
+     */
+    private BigDecimal totalPrice;
 
 }

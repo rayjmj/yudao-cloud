@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountingDimension
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountingDimensionValueDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpAccountingDimensionMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpAccountingDimensionValueMapper;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAccountingDimensionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +28,8 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class ErpAccountingDimensionController {
 
     @Resource
+    private ErpAccountingDimensionService dimensionService;
+    @Resource
     private ErpAccountingDimensionMapper dimensionMapper;
     @Resource
     private ErpAccountingDimensionValueMapper dimensionValueMapper;
@@ -37,15 +40,14 @@ public class ErpAccountingDimensionController {
     @Operation(summary = "创建会计维度")
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:create')")
     public CommonResult<Long> createDimension(@Valid @RequestBody ErpAccountingDimensionDO createReq) {
-        dimensionMapper.insert(createReq);
-        return success(createReq.getId());
+        return success(dimensionService.createDimension(createReq));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新会计维度")
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:update')")
     public CommonResult<Boolean> updateDimension(@Valid @RequestBody ErpAccountingDimensionDO updateReq) {
-        dimensionMapper.updateById(updateReq);
+        dimensionService.updateDimension(updateReq);
         return success(true);
     }
 
@@ -54,7 +56,7 @@ public class ErpAccountingDimensionController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:delete')")
     public CommonResult<Boolean> deleteDimension(@RequestParam("id") Long id) {
-        dimensionMapper.deleteById(id);
+        dimensionService.deleteDimension(id);
         return success(true);
     }
 
@@ -63,7 +65,7 @@ public class ErpAccountingDimensionController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:query')")
     public CommonResult<ErpAccountingDimensionDO> getDimension(@RequestParam("id") Long id) {
-        return success(dimensionMapper.selectById(id));
+        return success(dimensionService.getDimension(id));
     }
 
     @GetMapping("/page")
@@ -79,7 +81,7 @@ public class ErpAccountingDimensionController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得已启用的会计维度列表")
     public CommonResult<List<ErpAccountingDimensionDO>> getDimensionSimpleList() {
-        return success(dimensionMapper.selectSimpleList());
+        return success(dimensionService.getSimpleList());
     }
 
     // ========== 维度值 CRUD ==========
@@ -88,15 +90,14 @@ public class ErpAccountingDimensionController {
     @Operation(summary = "创建维度值")
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:create')")
     public CommonResult<Long> createDimensionValue(@Valid @RequestBody ErpAccountingDimensionValueDO createReq) {
-        dimensionValueMapper.insert(createReq);
-        return success(createReq.getId());
+        return success(dimensionService.createDimensionValue(createReq));
     }
 
     @PutMapping("/value/update")
     @Operation(summary = "更新维度值")
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:update')")
     public CommonResult<Boolean> updateDimensionValue(@Valid @RequestBody ErpAccountingDimensionValueDO updateReq) {
-        dimensionValueMapper.updateById(updateReq);
+        dimensionService.updateDimensionValue(updateReq);
         return success(true);
     }
 
@@ -105,7 +106,7 @@ public class ErpAccountingDimensionController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:accounting-dimension:delete')")
     public CommonResult<Boolean> deleteDimensionValue(@RequestParam("id") Long id) {
-        dimensionValueMapper.deleteById(id);
+        dimensionService.deleteDimensionValue(id);
         return success(true);
     }
 
@@ -125,7 +126,7 @@ public class ErpAccountingDimensionController {
     @Parameter(name = "dimensionId", description = "维度编号", required = true)
     public CommonResult<List<ErpAccountingDimensionValueDO>> getDimensionValueList(
             @RequestParam("dimensionId") Long dimensionId) {
-        return success(dimensionValueMapper.selectListByDimensionId(dimensionId));
+        return success(dimensionService.getDimensionValueList(dimensionId));
     }
 
 }

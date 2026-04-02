@@ -92,4 +92,19 @@ public interface ErpFiscalYearService {
      */
     List<ErpFiscalYearDO> getFiscalYearSimpleList();
 
+    /**
+     * 获得会计期间
+     *
+     * @param periodId 期间编号
+     * @return 会计期间
+     */
+    ErpFiscalPeriodDO getFiscalPeriod(Long periodId);
+
+    /**
+     * 获得上一个可结转的会计期间（未关闭且已结束的最近期间）
+     *
+     * @return 会计期间，如果没有则返回 null
+     */
+    ErpFiscalPeriodDO getLastClosablePeriod();
+
 }

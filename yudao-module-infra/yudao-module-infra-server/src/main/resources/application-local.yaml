@@ -157,5 +157,5 @@ yudao:
     enable: true
   cloud:
     preview:
-      kkfileview-url: http://192.168.31.143:8012 # kkFileView 文档预览服务地址（使用 LAN IP 以便 App 可访问）
+      kkfileview-url: http://192.168.31.145:8012 # kkFileView 文档预览服务地址（使用 LAN IP 以便 App 可访问）
       backend-url: http://host.docker.internal:48080/admin-api # 后端地址（供 kkFileView Docker 容器回调下载文件）

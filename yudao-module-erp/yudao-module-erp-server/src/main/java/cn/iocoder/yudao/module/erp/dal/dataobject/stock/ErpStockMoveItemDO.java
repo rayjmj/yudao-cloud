@@ -71,6 +71,24 @@ public class ErpStockMoveItemDO extends BaseDO {
      */
     private BigDecimal totalPrice;
     /**
+     * 批次编号
+     *
+     * 关联 {@link ErpProductBatchDO#getId()}
+     */
+    private Long batchId;
+    /**
+     * 调出库位编号
+     *
+     * 关联 {@link ErpWarehouseLocationDO#getId()}
+     */
+    private Long fromLocationId;
+    /**
+     * 调入库位编号
+     *
+     * 关联 {@link ErpWarehouseLocationDO#getId()}
+     */
+    private Long toLocationId;
+    /**
      * 备注
      */
     private String remark;

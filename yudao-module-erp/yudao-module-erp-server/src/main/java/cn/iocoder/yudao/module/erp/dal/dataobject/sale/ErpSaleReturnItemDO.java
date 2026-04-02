@@ -91,4 +91,9 @@ public class ErpSaleReturnItemDO extends BaseDO {
      */
     private String remark;
 
+    /**
+     * 批次编号
+     */
+    private Long batchId;
+
 }

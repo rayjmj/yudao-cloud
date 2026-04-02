@@ -125,6 +125,23 @@ public class ErpFiscalYearServiceImpl implements ErpFiscalYearService {
         return fiscalYearMapper.selectList();
     }
 
+    @Override
+    public ErpFiscalPeriodDO getFiscalPeriod(Long periodId) {
+        return fiscalPeriodMapper.selectById(periodId);
+    }
+
+    @Override
+    public ErpFiscalPeriodDO getLastClosablePeriod() {
+        // 查找未关闭且已结束的最近期间
+        LocalDate today = LocalDate.now();
+        List<ErpFiscalPeriodDO> periods = fiscalPeriodMapper.selectList(
+                new cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX<ErpFiscalPeriodDO>()
+                        .eq(ErpFiscalPeriodDO::getClosed, false)
+                        .lt(ErpFiscalPeriodDO::getEndDate, today)
+                        .orderByDesc(ErpFiscalPeriodDO::getEndDate));
+        return CollUtil.isNotEmpty(periods) ? periods.get(0) : null;
+    }
+
     // ========== 私有方法 ==========
 
     private ErpFiscalYearDO validateFiscalYearExists(Long id) {

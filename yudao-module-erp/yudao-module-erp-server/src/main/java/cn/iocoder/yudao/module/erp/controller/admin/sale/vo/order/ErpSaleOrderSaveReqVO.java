@@ -41,6 +41,12 @@ public class ErpSaleOrderSaveReqVO {
     @Schema(description = "备注", example = "你猜")
     private String remark;
 
+    @Schema(description = "CRM 合同编号（来源关联）", example = "100")
+    private Long contractId;
+
+    @Schema(description = "来源类型：1-手动 2-合同自动", example = "1")
+    private Integer sourceType;
+
     @Schema(description = "订单清单列表")
     private List<Item> items;
 

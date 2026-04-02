@@ -41,6 +41,12 @@ public enum ErpStockRecordBizTypeEnum implements ArrayValuable<Integer> {
 
     PURCHASE_RETURN(80, "采购退货出库"),
     PURCHASE_RETURN_CANCEL(81, "采购退货出库（作废）"),
+
+    MATERIAL_PICKING(90, "生产领料出库"),
+    MATERIAL_PICKING_CANCEL(91, "生产领料出库（作废）"),
+
+    PRODUCTION_IN(100, "生产入库"),
+    PRODUCTION_IN_CANCEL(101, "生产入库（作废）"),
     ;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ErpStockRecordBizTypeEnum::getType).toArray(Integer[]::new);

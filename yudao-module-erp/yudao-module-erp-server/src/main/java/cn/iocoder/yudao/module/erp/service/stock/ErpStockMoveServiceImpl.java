@@ -14,9 +14,12 @@ import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockMoveMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import lombok.extern.slf4j.Slf4j;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -39,6 +42,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class ErpStockMoveServiceImpl implements ErpStockMoveService {
 
     @Resource
@@ -55,6 +59,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
     private ErpWarehouseService warehouseService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Autowired(required = false)
+    private ErpAutoVoucherService autoVoucherService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -133,6 +139,16 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
                     stockMoveItem.getProductId(), stockMoveItem.getToWarehouseId(), toCount,
                     toBizType, stockMoveItem.getMoveId(), stockMoveItem.getId(), stockMove.getNo()));
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve && autoVoucherService != null) {
+            try {
+                autoVoucherService.createAutoVoucher("stock_move", stockMove.getNo(), id,
+                        stockMove.getTotalPrice(), "库存调拨-" + stockMove.getNo());
+            } catch (Exception e) {
+                log.warn("[updateStockMoveStatus] 调拨自动凭证生成失败，moveId={}", id, e);
+            }
+        }
     }
 
     private List<ErpStockMoveItemDO> validateStockMoveItems(List<ErpStockMoveSaveReqVO.Item> list) {

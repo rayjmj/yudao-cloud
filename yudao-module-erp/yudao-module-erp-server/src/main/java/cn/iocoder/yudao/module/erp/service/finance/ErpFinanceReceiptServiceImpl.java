@@ -24,9 +24,11 @@ import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleReturnService;
+import cn.iocoder.yudao.module.crm.api.receivable.CrmReceivableApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -77,6 +79,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
     private ErpChartOfAccountService chartOfAccountService;
     @Resource
     private ErpFiscalPeriodMapper fiscalPeriodMapper;
+    @Autowired(required = false)
+    private CrmReceivableApi crmReceivableApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -170,6 +174,16 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         // 3. 审核通过时自动生成 GL Entry；反审核时红冲
         if (approve) {
             createReceiptGlEntries(receipt);
+            // 4. 回写 CRM 回款状态
+            if (receipt.getCrmReceivableId() != null && crmReceivableApi != null) {
+                try {
+                    crmReceivableApi.updateReceivableErpStatus(receipt.getCrmReceivableId(), receipt.getId());
+                    log.info("[updateFinanceReceiptStatus] 回写CRM回款状态成功, receiptId={}, crmReceivableId={}",
+                            receipt.getId(), receipt.getCrmReceivableId());
+                } catch (Exception e) {
+                    log.error("[updateFinanceReceiptStatus] 回写CRM回款状态失败, receiptId={}", receipt.getId(), e);
+                }
+            }
         } else {
             glEntryService.reverseEntries("receipt", receipt.getId());
         }

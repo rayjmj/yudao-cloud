@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,14 @@ public class ErpStockInServiceImpl implements ErpStockInService {
     private ErpSupplierService supplierService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpProductBatchService productBatchService;
+    @Resource
+    private ErpWarehouseLocationService warehouseLocationService;
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.production.ErpWorkOrderService workOrderService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -131,7 +140,39 @@ public class ErpStockInServiceImpl implements ErpStockInService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     stockInItem.getProductId(), stockInItem.getWarehouseId(), count,
                     bizType, stockInItem.getInId(), stockInItem.getId(), stockIn.getNo()));
+            // 批次联动：入库增加批次余量，反审核扣减
+            if (stockInItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.addBatchRemainCount(stockInItem.getBatchId(), stockInItem.getCount());
+                } else {
+                    productBatchService.deductBatchRemainCount(stockInItem.getBatchId(), stockInItem.getCount());
+                }
+            }
+            // 库位容量联动：入库前校验容量，入库后更新已用容量
+            if (stockInItem.getLocationId() != null) {
+                if (approve) {
+                    warehouseLocationService.validateLocationCapacity(stockInItem.getLocationId(), stockInItem.getCount());
+                    warehouseLocationService.addLocationUsedCapacity(stockInItem.getLocationId(), stockInItem.getCount());
+                } else {
+                    warehouseLocationService.deductLocationUsedCapacity(stockInItem.getLocationId(), stockInItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve) {
+            BigDecimal totalAmount = stockInItems.stream()
+                    .map(ErpStockInItemDO::getTotalPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            autoVoucherService.createAutoVoucher("stock_in", stockIn.getNo(), id,
+                    totalAmount, "其他入库-" + stockIn.getNo());
+
+            // 5. 如果是生产完工入库，回写工单状态为已入库
+            if (stockIn.getWorkOrderId() != null) {
+                workOrderService.updateWorkOrderStatus(stockIn.getWorkOrderId(), 40);
+            }
+        }
     }
 
     private List<ErpStockInItemDO> validateStockInItems(List<ErpStockInSaveReqVO.Item> list) {

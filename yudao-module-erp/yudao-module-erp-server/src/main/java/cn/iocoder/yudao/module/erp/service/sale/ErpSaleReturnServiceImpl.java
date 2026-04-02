@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleReturnPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleReturnSaveReqVO;
+import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleReturnCreateReqDTO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
@@ -17,10 +18,13 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpProductBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.crm.api.customer.CrmCustomerApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -63,9 +67,15 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpProductBatchService productBatchService;
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private CrmCustomerApi crmCustomerApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -98,6 +108,52 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
 
         // 3. 更新销售订单的退货数量
         updateSaleOrderReturnCount(createReqVO.getOrderId());
+        return saleReturn.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createSaleReturnFromComplaint(ErpSaleReturnCreateReqDTO reqDTO) {
+        // 1. 生成退货单号
+        String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_RETURN_NO_PREFIX);
+        if (saleReturnMapper.selectByNo(no) != null) {
+            throw exception(SALE_RETURN_NO_EXISTS);
+        }
+
+        // 2. 构建退货项（投诉退货不需要 orderItemId，只需要产品和数量）
+        List<ErpSaleReturnItemDO> saleReturnItems = convertList(reqDTO.getItems(), item -> {
+            ErpProductDO product = productService.getProduct(item.getProductId());
+            BigDecimal productPrice = item.getProductPrice() != null ? item.getProductPrice() : BigDecimal.ZERO;
+            BigDecimal totalPrice = productPrice.multiply(item.getCount());
+            return new ErpSaleReturnItemDO()
+                    .setProductId(item.getProductId())
+                    .setProductUnitId(product != null ? product.getUnitId() : null)
+                    .setWarehouseId(item.getWarehouseId())
+                    .setCount(item.getCount())
+                    .setProductPrice(productPrice)
+                    .setTotalPrice(totalPrice)
+                    .setTaxPercent(BigDecimal.ZERO)
+                    .setTaxPrice(BigDecimal.ZERO)
+                    .setBatchId(item.getBatchId());
+        });
+
+        // 3. 插入退货单（无 orderId，无 accountId）
+        ErpSaleReturnDO saleReturn = new ErpSaleReturnDO()
+                .setNo(no)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus())
+                .setCustomerId(reqDTO.getCustomerId())
+                .setReturnTime(reqDTO.getReturnTime())
+                .setRemark(reqDTO.getRemark())
+                .setDiscountPercent(BigDecimal.ZERO)
+                .setOtherPrice(BigDecimal.ZERO)
+                .setRefundPrice(BigDecimal.ZERO);
+        calculateTotalPrice(saleReturn, saleReturnItems);
+        saleReturnMapper.insert(saleReturn);
+
+        // 4. 插入退货项
+        saleReturnItems.forEach(o -> o.setReturnId(saleReturn.getId()));
+        saleReturnItemMapper.insertBatch(saleReturnItems);
+
         return saleReturn.getId();
     }
 
@@ -190,7 +246,32 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     saleReturnItem.getProductId(), saleReturnItem.getWarehouseId(), count,
                     bizType, saleReturnItem.getReturnId(), saleReturnItem.getId(), saleReturn.getNo()));
+            // 批次联动：销售退货 = 入库回补批次余量，反审核扣减
+            if (saleReturnItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.addBatchRemainCount(saleReturnItem.getBatchId(), saleReturnItem.getCount());
+                } else {
+                    productBatchService.deductBatchRemainCount(saleReturnItem.getBatchId(), saleReturnItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve) {
+            BigDecimal totalAmount = saleReturnItems.stream()
+                    .map(ErpSaleReturnItemDO::getTotalPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            autoVoucherService.createAutoVoucher("sale_return", saleReturn.getNo(), id,
+                    totalAmount, "销售退货-" + saleReturn.getNo());
+        }
+
+        // 5. 审核通过时，扣减客户已用信用额度；反审核时，恢复已用信用额度
+        if (approve) {
+            crmCustomerApi.deductUsedCredit(saleReturn.getCustomerId(), saleReturn.getTotalPrice());
+        } else {
+            crmCustomerApi.addUsedCredit(saleReturn.getCustomerId(), saleReturn.getTotalPrice());
+        }
     }
 
     @Override

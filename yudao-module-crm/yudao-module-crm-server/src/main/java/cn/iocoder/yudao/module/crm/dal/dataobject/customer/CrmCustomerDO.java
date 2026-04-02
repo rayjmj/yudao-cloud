@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -123,5 +124,48 @@ public class CrmCustomerDO extends BaseDO {
      * 备注
      */
     private String remark;
+
+    // ========== 医院/视光中心扩展字段 ==========
+
+    /**
+     * 客户类型
+     *
+     * 1-医院 2-视光中心 3-眼科诊所 4-经销商
+     */
+    private Integer customerType;
+
+    /**
+     * 医院等级
+     *
+     * 1-三甲 2-三乙 3-二甲 4-二乙 5-一甲 6-一乙 7-未评级
+     */
+    private Integer hospitalLevel;
+
+    /**
+     * 床位数
+     */
+    private Integer bedCount;
+
+    /**
+     * 年采购额（万元）
+     */
+    private BigDecimal annualPurchase;
+
+    /**
+     * 上级客户ID（集团→分院层级）
+     *
+     * 关联 CrmCustomerDO 的 id 字段
+     */
+    private Long parentCustomerId;
+
+    /**
+     * 信用额度（元）
+     */
+    private BigDecimal creditLimit;
+
+    /**
+     * 已用信用额度（元）
+     */
+    private BigDecimal usedCredit;
 
 }

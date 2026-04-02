@@ -120,4 +120,16 @@ public class CrmContractDO extends BaseDO {
      */
     private String remark;
 
+    /**
+     * 电子签署状态
+     *
+     * 0-未发起 1-签署中 2-已签署 3-已拒签 4-已撤回
+     */
+    private Integer signStatus;
+
+    /**
+     * 签署完成文件URL
+     */
+    private String signedFileUrl;
+
 }

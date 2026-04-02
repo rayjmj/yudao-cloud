@@ -966,7 +966,10 @@ public class BpmnModelUtils {
         // 遍历满足条件的 SequenceFlow 路径
         if (matchSequenceFlow != null) {
             FlowElement targetElement = bpmnModel.getFlowElement(matchSequenceFlow.getTargetRef());
-            if (targetElement instanceof FlowNode) {
+            if (targetElement instanceof Gateway) {
+                // 网关→网关：递归解析，获取最终的执行节点
+                nextFlowNodes.addAll(getNextFlowNodes(targetElement, bpmnModel, variables));
+            } else if (targetElement instanceof FlowNode) {
                 nextFlowNodes.add((FlowNode) targetElement);
             }
         }
@@ -1009,7 +1012,10 @@ public class BpmnModelUtils {
         // 遍历满足条件的 SequenceFlow 路径，获取目标节点
         matchSequenceFlows.forEach(flow -> {
             FlowElement targetElement = bpmnModel.getFlowElement(flow.getTargetRef());
-            if (targetElement instanceof FlowNode) {
+            if (targetElement instanceof Gateway) {
+                // 网关→网关：递归解析
+                nextFlowNodes.addAll(getNextFlowNodes(targetElement, bpmnModel, variables));
+            } else if (targetElement instanceof FlowNode) {
                 nextFlowNodes.add((FlowNode) targetElement);
             }
         });
@@ -1052,7 +1058,10 @@ public class BpmnModelUtils {
         // 并行网关，遍历所有出口路径，获取目标节点
         gateway.getOutgoingFlows().forEach(flow -> {
             FlowElement targetElement = bpmnModel.getFlowElement(flow.getTargetRef());
-            if (targetElement instanceof FlowNode) {
+            if (targetElement instanceof Gateway) {
+                // 网关→网关：递归解析
+                nextFlowNodes.addAll(getNextFlowNodes(targetElement, bpmnModel, variables));
+            } else if (targetElement instanceof FlowNode) {
                 nextFlowNodes.add((FlowNode) targetElement);
             }
         });

@@ -3,8 +3,9 @@ package cn.iocoder.yudao.module.erp.controller.admin.finance;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpCurrencyExchangeRateSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpCurrencyExchangeRateDO;
-import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpCurrencyExchangeRateMapper;
+import cn.iocoder.yudao.module.erp.service.finance.ErpCurrencyExchangeRateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,21 +26,20 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class ErpCurrencyExchangeController {
 
     @Resource
-    private ErpCurrencyExchangeRateMapper currencyExchangeRateMapper;
+    private ErpCurrencyExchangeRateService currencyExchangeRateService;
 
     @PostMapping("/create")
     @Operation(summary = "创建汇率")
     @PreAuthorize("@ss.hasPermission('erp:currency-exchange:create')")
-    public CommonResult<Long> createCurrencyExchange(@Valid @RequestBody ErpCurrencyExchangeRateDO createReq) {
-        currencyExchangeRateMapper.insert(createReq);
-        return success(createReq.getId());
+    public CommonResult<Long> createCurrencyExchange(@Valid @RequestBody ErpCurrencyExchangeRateSaveReqVO createReqVO) {
+        return success(currencyExchangeRateService.createExchangeRate(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新汇率")
     @PreAuthorize("@ss.hasPermission('erp:currency-exchange:update')")
-    public CommonResult<Boolean> updateCurrencyExchange(@Valid @RequestBody ErpCurrencyExchangeRateDO updateReq) {
-        currencyExchangeRateMapper.updateById(updateReq);
+    public CommonResult<Boolean> updateCurrencyExchange(@Valid @RequestBody ErpCurrencyExchangeRateSaveReqVO updateReqVO) {
+        currencyExchangeRateService.updateExchangeRate(updateReqVO);
         return success(true);
     }
 
@@ -48,7 +48,7 @@ public class ErpCurrencyExchangeController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:currency-exchange:delete')")
     public CommonResult<Boolean> deleteCurrencyExchange(@RequestParam("id") Long id) {
-        currencyExchangeRateMapper.deleteById(id);
+        currencyExchangeRateService.deleteExchangeRate(id);
         return success(true);
     }
 
@@ -57,7 +57,7 @@ public class ErpCurrencyExchangeController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('erp:currency-exchange:query')")
     public CommonResult<ErpCurrencyExchangeRateDO> getCurrencyExchange(@RequestParam("id") Long id) {
-        return success(currencyExchangeRateMapper.selectById(id));
+        return success(currencyExchangeRateService.getExchangeRate(id));
     }
 
     @GetMapping("/page")
@@ -67,7 +67,7 @@ public class ErpCurrencyExchangeController {
             PageParam pageParam,
             @RequestParam(value = "fromCurrency", required = false) String fromCurrency,
             @RequestParam(value = "toCurrency", required = false) String toCurrency) {
-        return success(currencyExchangeRateMapper.selectPage(pageParam, fromCurrency, toCurrency));
+        return success(currencyExchangeRateService.getExchangeRatePage(pageParam, fromCurrency, toCurrency));
     }
 
     @GetMapping("/list")
@@ -75,7 +75,7 @@ public class ErpCurrencyExchangeController {
     @PreAuthorize("@ss.hasPermission('erp:currency-exchange:query')")
     public CommonResult<List<ErpCurrencyExchangeRateDO>> getCurrencyExchangeList(
             @RequestParam(value = "fromCurrency", required = false) String fromCurrency) {
-        return success(currencyExchangeRateMapper.selectListByFromCurrency(fromCurrency));
+        return success(currencyExchangeRateService.getExchangeRateList(fromCurrency));
     }
 
 }

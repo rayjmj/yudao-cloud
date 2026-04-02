@@ -11,6 +11,8 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 
+import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleReturnCreateReqDTO;
+
 /**
  * ERP 销售退货 Service 接口
  *
@@ -24,6 +26,14 @@ public interface ErpSaleReturnService {
      * @return 编号
      */
     Long createSaleReturn(@Valid ErpSaleReturnSaveReqVO createReqVO);
+
+    /**
+     * 投诉驱动创建销售退货（无需关联销售订单和结算账户）
+     *
+     * @param reqDTO 投诉退货请求
+     * @return 退货单编号
+     */
+    Long createSaleReturnFromComplaint(@Valid ErpSaleReturnCreateReqDTO reqDTO);
 
     /**
      * 更新销售退货

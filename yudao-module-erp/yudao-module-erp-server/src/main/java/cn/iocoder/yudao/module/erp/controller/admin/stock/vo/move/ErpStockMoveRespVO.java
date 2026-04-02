@@ -100,7 +100,12 @@ public class ErpStockMoveRespVO {
         private String productUnitName;
 
         @Schema(description = "库存数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
-        private BigDecimal stockCount; // 该字段仅仅在“详情”和“编辑”时使用
+        private BigDecimal stockCount; // 该字段仅仅在"详情"和"编辑"时使用
+
+        @Schema(description = "调出仓库名称", example = "主仓库")
+        private String fromWarehouseName;
+        @Schema(description = "调入仓库名称", example = "分仓库")
+        private String toWarehouseName;
 
     }
 

@@ -81,5 +81,9 @@ public class ErpFinanceReceiptDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * CRM 回款编号（来源关联，非必须）
+     */
+    private Long crmReceivableId;
 
 }

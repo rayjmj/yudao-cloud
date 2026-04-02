@@ -71,4 +71,11 @@ public class CrmProductDO extends BaseDO {
      */
     private Long ownerUserId;
 
+    /**
+     * ERP 产品编号（关联 ERP 产品主数据）
+     *
+     * 用于 CRM 产品与 ERP 产品的映射，实现库存查询、报价关联等
+     */
+    private Long erpProductId;
+
 }

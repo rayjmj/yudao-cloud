@@ -35,7 +35,7 @@ public class ErpStockOutDO extends BaseDO {
     /**
      * 客户编号
      *
-     * TODO Itabashi：待关联
+     * 关联 CRM 客户表 crm_customer 的 id
      */
     private Long customerId;
     /**

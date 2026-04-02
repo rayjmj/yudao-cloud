@@ -65,6 +65,18 @@ public class ErpStockOutItemDO extends BaseDO {
      */
     private BigDecimal totalPrice;
     /**
+     * 批次编号
+     *
+     * 关联 {@link ErpProductBatchDO#getId()}
+     */
+    private Long batchId;
+    /**
+     * 库位编号
+     *
+     * 关联 {@link ErpWarehouseLocationDO#getId()}
+     */
+    private Long locationId;
+    /**
      * 备注
      */
     private String remark;

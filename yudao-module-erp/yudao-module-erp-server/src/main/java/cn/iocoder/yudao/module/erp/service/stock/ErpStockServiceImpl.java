@@ -5,11 +5,14 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageR
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockMapper;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
@@ -24,11 +27,11 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_N
 public class ErpStockServiceImpl implements ErpStockService {
 
     /**
-     * 允许库存为负数
+     * 允许库存为负数的配置 key
      *
-     * TODO Itabashi：后续做成 db 配置
+     * 从 infra 参数配置表读取，值为 "true" 时允许负库存，默认不允许
      */
-    private static final Boolean NEGATIVE_STOCK_COUNT_ENABLE = false;
+    private static final String NEGATIVE_STOCK_CONFIG_KEY = "erp.stock.negative-enable";
 
     @Resource
     private ErpProductService productService;
@@ -37,6 +40,24 @@ public class ErpStockServiceImpl implements ErpStockService {
 
     @Resource
     private ErpStockMapper stockMapper;
+
+    @Autowired(required = false)
+    private ConfigApi configApi;
+
+    /**
+     * 读取是否允许负库存配置
+     */
+    private boolean isNegativeStockEnabled() {
+        if (configApi == null) {
+            return false;
+        }
+        try {
+            String value = configApi.getConfigValueByKey(NEGATIVE_STOCK_CONFIG_KEY).getCheckedData();
+            return "true".equalsIgnoreCase(value);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     @Override
     public ErpStockDO getStock(Long id) {
@@ -68,13 +89,14 @@ public class ErpStockServiceImpl implements ErpStockService {
             stockMapper.insert(stock);
         }
         // 1.2 校验库存是否充足
-        if (!NEGATIVE_STOCK_COUNT_ENABLE && stock.getCount().add(count).compareTo(BigDecimal.ZERO) < 0) {
+        boolean negativeEnabled = isNegativeStockEnabled();
+        if (!negativeEnabled && stock.getCount().add(count).compareTo(BigDecimal.ZERO) < 0) {
             throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName(), stock.getCount(), count);
         }
 
         // 2. 库存变更
-        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE);
+        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, negativeEnabled);
         if (updateCount == 0) {
             // 此时不好去查询最新库存，所以直接抛出该提示，不提供具体库存数字
             throw exception(STOCK_COUNT_NEGATIVE2, productService.getProduct(productId).getName(),
@@ -83,6 +105,11 @@ public class ErpStockServiceImpl implements ErpStockService {
 
         // 3. 返回最新库存
         return stock.getCount().add(count);
+    }
+
+    @Override
+    public List<ErpStockDO> getStockListByProductId(Long productId) {
+        return stockMapper.selectListByProductId(productId);
     }
 
 }

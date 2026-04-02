@@ -1466,13 +1466,18 @@ public class BpmTaskServiceImpl implements BpmTaskService {
                     return;
                 }
 
-                // 自动去重，通过自动审批的方式 TODO @Itabashi 驳回的情况得考虑一下；@lesan：驳回后，又自动审批么？
+                // 自动去重，通过自动审批的方式
+                // 注意：驳回/退回场景不自动审批，需要审批人重新审核
                 BpmProcessDefinitionInfoDO processDefinitionInfo = bpmProcessDefinitionService.getProcessDefinitionInfo(task.getProcessDefinitionId());
                 if (processDefinitionInfo == null) {
                     log.error("[processTaskAssigned][taskId({}) 没有找到流程定义({})]", task.getId(), task.getProcessDefinitionId());
                     return;
                 }
                 if (processDefinitionInfo.getAutoApprovalType() != null) {
+                    // 驳回/退回的任务不走自动审批逻辑
+                    Boolean autoApproveReturnFlag = runtimeService.getVariableLocal(task.getExecutionId(),
+                            String.format(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_RETURN_FLAG, task.getTaskDefinitionKey()), Boolean.class);
+                    if (ObjUtil.notEqual(autoApproveReturnFlag, Boolean.TRUE)) {
                     HistoricTaskInstanceQuery sameAssigneeQuery = historyService.createHistoricTaskInstanceQuery()
                             .processInstanceId(task.getProcessInstanceId())
                             .taskAssignee(task.getAssignee()) // 相同审批人
@@ -1499,6 +1504,7 @@ public class BpmTaskServiceImpl implements BpmTaskService {
                             return;
                         }
                     }
+                    } // end: 非驳回/退回场景才自动审批
                 }
 
                 // 获取发起人节点

@@ -105,6 +105,27 @@ public class ErpSaleOrderDO extends BaseDO {
      */
     private String remark;
 
+    /**
+     * CRM 合同编号（来源关联）
+     */
+    private Long contractId;
+    /**
+     * 来源类型：1-手动 2-合同自动
+     */
+    private Integer sourceType;
+    /**
+     * 经销商编号
+     *
+     * 关联 CrmDealerDO 的 id 字段
+     */
+    private Long dealerId;
+    /**
+     * 项目报备编号
+     *
+     * 关联 CrmDealerProjectFilingDO 的 id 字段
+     */
+    private Long filingId;
+
     // ========== 销售出库 ==========
     /**
      * 销售出库数量

@@ -17,7 +17,9 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAutoVoucherService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpProductBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
@@ -62,6 +64,10 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpAutoVoucherService autoVoucherService;
+    @Resource
+    private ErpProductBatchService productBatchService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -178,7 +184,25 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
                     purchaseReturnItem.getProductId(), purchaseReturnItem.getWarehouseId(), count,
                     bizType, purchaseReturnItem.getReturnId(), purchaseReturnItem.getId(), purchaseReturn.getNo()));
+            // 批次联动：采购退货 = 出库扣减批次余量，反审核恢复
+            if (purchaseReturnItem.getBatchId() != null) {
+                if (approve) {
+                    productBatchService.deductBatchRemainCount(purchaseReturnItem.getBatchId(), purchaseReturnItem.getCount());
+                } else {
+                    productBatchService.addBatchRemainCount(purchaseReturnItem.getBatchId(), purchaseReturnItem.getCount());
+                }
+            }
         });
+
+        // 4. 审核通过时，自动生成会计凭证
+        if (approve) {
+            BigDecimal totalAmount = purchaseReturnItems.stream()
+                    .map(ErpPurchaseReturnItemDO::getTotalPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            autoVoucherService.createAutoVoucher("purchase_return", purchaseReturn.getNo(), id,
+                    totalAmount, "采购退货-" + purchaseReturn.getNo());
+        }
     }
 
     @Override

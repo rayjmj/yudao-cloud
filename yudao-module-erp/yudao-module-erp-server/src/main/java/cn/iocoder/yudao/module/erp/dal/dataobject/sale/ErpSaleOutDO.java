@@ -120,6 +120,21 @@ public class ErpSaleOutDO extends BaseDO {
      */
     private String fileUrl;
     /**
+     * 物流公司
+     */
+    private String logisticsCompany;
+
+    /**
+     * 物流单号
+     */
+    private String trackingNo;
+
+    /**
+     * 发货日期
+     */
+    private LocalDateTime shippingDate;
+
+    /**
      * 备注
      */
     private String remark;

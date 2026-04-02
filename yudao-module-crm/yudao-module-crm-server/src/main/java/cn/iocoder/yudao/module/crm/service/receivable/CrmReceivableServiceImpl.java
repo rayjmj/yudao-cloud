@@ -25,6 +25,8 @@ import cn.iocoder.yudao.module.crm.framework.permission.core.annotations.CrmPerm
 import cn.iocoder.yudao.module.crm.service.contract.CrmContractService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
+import cn.iocoder.yudao.module.erp.api.finance.ErpFinanceReceiptApi;
+import cn.iocoder.yudao.module.erp.api.finance.dto.ErpFinanceReceiptCreateReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
@@ -66,6 +68,7 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
     private CrmNoRedisDAO noRedisDAO;
 
     @Resource
+    @Lazy // 延迟加载，避免循环依赖
     private CrmContractService contractService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -77,6 +80,8 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi bpmProcessInstanceApi;
+    @Resource
+    private ErpFinanceReceiptApi erpFinanceReceiptApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -207,6 +212,34 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         // 2. 更新回款审批状态
         Integer auditStatus = convertBpmResultToAuditStatus(bpmResult);
         receivableMapper.updateById(new CrmReceivableDO().setId(id).setAuditStatus(auditStatus));
+
+        // 3. 审批通过时，自动创建 ERP 收款单
+        if (ObjUtil.equal(auditStatus, CrmAuditStatusEnum.APPROVE.getStatus())) {
+            createErpFinanceReceiptFromReceivable(receivable);
+        }
+    }
+
+    // ======================= 回款 → ERP 收款单 =======================
+
+    /**
+     * 回款审批通过后，自动创建 ERP 收款单
+     *
+     * @param receivable 回款
+     */
+    private void createErpFinanceReceiptFromReceivable(CrmReceivableDO receivable) {
+        try {
+            ErpFinanceReceiptCreateReqDTO createReqDTO = new ErpFinanceReceiptCreateReqDTO();
+            createReqDTO.setCustomerId(receivable.getCustomerId());
+            createReqDTO.setCrmReceivableId(receivable.getId());
+            createReqDTO.setReceiptTime(receivable.getReturnTime());
+            createReqDTO.setTotalPrice(receivable.getPrice());
+            createReqDTO.setRemark("CRM回款[" + receivable.getNo() + "]审批通过自动创建");
+
+            erpFinanceReceiptApi.createFinanceReceipt(createReqDTO);
+            log.info("[createErpFinanceReceiptFromReceivable][receivable({}) 成功创建 ERP 收款单]", receivable.getId());
+        } catch (Exception e) {
+            log.error("[createErpFinanceReceiptFromReceivable][receivable({}) 创建 ERP 收款单失败]", receivable.getId(), e);
+        }
     }
 
     @Override

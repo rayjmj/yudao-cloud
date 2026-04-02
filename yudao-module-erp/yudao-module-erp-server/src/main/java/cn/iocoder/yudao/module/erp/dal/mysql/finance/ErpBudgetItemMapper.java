@@ -27,4 +27,13 @@ public interface ErpBudgetItemMapper extends BaseMapperX<ErpBudgetItemDO> {
                 .eqIfPresent(ErpBudgetItemDO::getFiscalPeriodId, fiscalPeriodId));
     }
 
+    /**
+     * 跨预算查找：按科目+期间汇总预算额度（仅统计已审核预算的明细）
+     */
+    default List<ErpBudgetItemDO> selectListByAccountAndPeriod(Long accountId, Long fiscalPeriodId) {
+        return selectList(new LambdaQueryWrapperX<ErpBudgetItemDO>()
+                .eq(ErpBudgetItemDO::getAccountId, accountId)
+                .eqIfPresent(ErpBudgetItemDO::getFiscalPeriodId, fiscalPeriodId));
+    }
+
 }

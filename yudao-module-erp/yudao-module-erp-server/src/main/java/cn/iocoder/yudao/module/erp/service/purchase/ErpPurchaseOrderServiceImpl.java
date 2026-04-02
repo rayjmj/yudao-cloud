@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.ErpBudgetService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     private ErpSupplierService supplierService;
     @Resource
     private ErpAccountService accountService;
+    @Resource
+    private ErpBudgetService budgetService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -138,6 +141,12 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         // 1.4 存在采购退货单，无法反审核
         if (!approve && purchaseOrder.getReturnCount().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_ORDER_PROCESS_FAIL_EXISTS_RETURN);
+        }
+
+        // 1.5 审核通过时，预算控制检查（bizType=3 采购订单）
+        if (approve) {
+            budgetService.requireBudget(3, purchaseOrder.getAccountId(),
+                    purchaseOrder.getTotalPrice(), null);
         }
 
         // 2. 更新状态

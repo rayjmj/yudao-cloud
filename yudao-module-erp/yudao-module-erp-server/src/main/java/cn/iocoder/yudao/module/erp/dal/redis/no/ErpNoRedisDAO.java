@@ -79,9 +79,36 @@ public class ErpNoRedisDAO {
     public static final String JOURNAL_ENTRY_NO_PREFIX = "PZ";
 
     /**
+     * 发票 {@link cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpInvoiceDO}
+     */
+    public static final String INVOICE_NO_PREFIX = "INV";
+
+    /**
+     * 开票申请 {@link cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpInvoiceApplyDO}
+     */
+    public static final String INVOICE_APPLY_NO_PREFIX = "APPLY";
+
+    /**
      * 银行转账指令 {@link cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpBankTransferDO}
      */
     public static final String BANK_TRANSFER_NO_PREFIX = "BT";
+
+    /**
+     * 产品批次 {@link cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpProductBatchDO}
+     */
+    public static final String PRODUCT_BATCH_NO_PREFIX = "PC";
+
+    /**
+     * IQC来料检验单
+     */
+    public static final String IQC_NO_PREFIX = "IQC";
+
+    /**
+     * OQC出库检验单
+     */
+    public static final String OQC_NO_PREFIX = "OQC";
+
+    public static final String PURCHASE_REQUIREMENT_NO_PREFIX = "CGXQ";
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;

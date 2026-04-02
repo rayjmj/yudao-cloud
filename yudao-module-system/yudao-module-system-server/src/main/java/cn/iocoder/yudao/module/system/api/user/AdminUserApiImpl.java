@@ -91,4 +91,10 @@ public class AdminUserApiImpl implements AdminUserApi {
         return success(true);
     }
 
+    @Override
+    public CommonResult<AdminUserRespDTO> getUserByUsername(String username) {
+        AdminUserDO user = userService.getUserByUsername(username);
+        return success(BeanUtils.toBean(user, AdminUserRespDTO.class));
+    }
+
 }

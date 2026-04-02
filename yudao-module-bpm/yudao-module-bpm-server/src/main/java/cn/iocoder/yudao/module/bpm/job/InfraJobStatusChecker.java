@@ -13,15 +13,8 @@ import jakarta.annotation.Resource;
  *
  * <p>用于 @Scheduled 定时任务在执行前检查 infra_job 表中的状态。
  * 当管理后台将任务「暂停」后，@Scheduled 方法会跳过执行。</p>
- *
- * <p>使用方式：</p>
- * <pre>
- *   if (!jobStatusChecker.shouldExecute("attendanceMachineHeartbeatCheckJob")) {
- *       return;
- *   }
- * </pre>
  */
-@Component
+@Component("bpmInfraJobStatusChecker")
 @Slf4j
 public class InfraJobStatusChecker {
 
@@ -29,7 +22,7 @@ public class InfraJobStatusChecker {
     private static final int STATUS_NORMAL = 1;
 
     @Resource
-    private InfraJobStatusMapper infraJobStatusMapper;
+    private BpmInfraJobStatusMapper bpmInfraJobStatusMapper;
 
     /**
      * 判断指定任务是否应该执行
@@ -39,7 +32,7 @@ public class InfraJobStatusChecker {
      */
     public boolean shouldExecute(String handlerName) {
         try {
-            Integer status = infraJobStatusMapper.selectStatusByHandlerName(handlerName);
+            Integer status = bpmInfraJobStatusMapper.selectStatusByHandlerName(handlerName);
             if (status == null) {
                 // 数据库中没有此任务记录，默认执行
                 return true;
@@ -60,7 +53,7 @@ public class InfraJobStatusChecker {
      * 查询 infra_job 表任务状态的 Mapper
      */
     @Mapper
-    public interface InfraJobStatusMapper {
+    public interface BpmInfraJobStatusMapper {
 
         @Select("SELECT status FROM infra_job WHERE handler_name = #{handlerName} AND deleted = 0 LIMIT 1")
         Integer selectStatusByHandlerName(@Param("handlerName") String handlerName);
