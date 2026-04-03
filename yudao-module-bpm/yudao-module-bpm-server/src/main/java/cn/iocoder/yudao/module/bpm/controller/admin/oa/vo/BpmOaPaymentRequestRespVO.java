@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.bpm.controller.admin.oa.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Schema(description = "付款申请 Response VO")
@@ -30,6 +31,8 @@ public class BpmOaPaymentRequestRespVO {
     private String contractNo;
     @Schema(description = "是否已收到发票")
     private Boolean invoiceReceived;
+    @Schema(description = "期望付款日期")
+    private LocalDate expectedDate;
     @Schema(description = "付款事由")
     private String description;
     @Schema(description = "状态", example = "0")

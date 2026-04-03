@@ -11,6 +11,8 @@ public class BpmOaSealRespVO {
     private Long id;
     @Schema(description = "申请人ID")
     private Long userId;
+    @Schema(description = "申请单号")
+    private String requestNo;
     @Schema(description = "印章类型", example = "1")
     private Integer sealType;
     @Schema(description = "用印目的")
@@ -19,6 +21,8 @@ public class BpmOaSealRespVO {
     private String documentName;
     @Schema(description = "用印份数")
     private Integer copies;
+    @Schema(description = "用印时间")
+    private LocalDateTime useTime;
     @Schema(description = "关联业务类型")
     private String bizType;
     @Schema(description = "关联业务ID")

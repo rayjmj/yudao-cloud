@@ -24,6 +24,8 @@ public class OaCertificateRespVO {
     private String issueAuthority;
     @Schema(description = "文件URL")
     private String fileUrl;
+    @Schema(description = "保管人ID")
+    private Long custodianId;
     @Schema(description = "状态", example = "0")
     private Integer status;
     @Schema(description = "提前提醒天数")

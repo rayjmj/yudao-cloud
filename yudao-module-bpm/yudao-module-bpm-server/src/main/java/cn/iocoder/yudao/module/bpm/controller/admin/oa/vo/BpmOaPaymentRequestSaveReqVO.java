@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Schema(description = "付款申请保存 Request VO")
 @Data
@@ -31,6 +32,8 @@ public class BpmOaPaymentRequestSaveReqVO {
     private String contractNo;
     @Schema(description = "是否已收到发票")
     private Boolean invoiceReceived;
+    @Schema(description = "期望付款日期")
+    private LocalDate expectedDate;
     @Schema(description = "付款事由")
     private String description;
     @Schema(description = "状态", example = "0")

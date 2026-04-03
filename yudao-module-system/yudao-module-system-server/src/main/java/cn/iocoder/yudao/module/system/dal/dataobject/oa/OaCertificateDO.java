@@ -24,6 +24,7 @@ public class OaCertificateDO extends TenantBaseDO {
     private LocalDate expiryDate;
     private String issueAuthority;
     private String fileUrl;
+    private Long custodianId;
     private Integer status;
     private Integer remindDays;
 }

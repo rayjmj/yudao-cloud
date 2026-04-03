@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @TableName("bpm_oa_payment_request")
 @KeySequence("bpm_oa_payment_request_seq")
@@ -30,6 +31,7 @@ public class BpmOaPaymentRequestDO extends TenantBaseDO {
     private String contractNo;
     private Long purchaseOrderId;
     private Boolean invoiceReceived;
+    private LocalDate expectedDate;
     private String description;
     private String attachmentUrls;
     private String processInstanceId;
