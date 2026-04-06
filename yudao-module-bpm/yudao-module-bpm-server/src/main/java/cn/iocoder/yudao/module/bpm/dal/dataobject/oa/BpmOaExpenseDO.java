@@ -50,4 +50,6 @@ public class BpmOaExpenseDO extends TenantBaseDO {
     private Long budgetFreezeId;
     /** ERP付款单ID */
     private Long paymentId;
+    /** ERP 记账凭证编号（报销入账） */
+    private Long journalEntryId;
 }

@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.erp.api.finance.dto.ErpFinanceReceiptCreateReqDTO
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.receipt.ErpFinanceReceiptSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinanceReceiptMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpFinanceReceiptService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +46,11 @@ public class ErpFinanceReceiptApiImpl implements ErpFinanceReceiptApi {
                 ErpFinanceReceiptSaveReqVO.Item item = new ErpFinanceReceiptSaveReqVO.Item();
                 // bizType: sale_order→20, sale_out→21 等；默认 sale_out
                 item.setBizType(parseBizType(dtoItem.getBizType()));
-                item.setBizId(0L); // CRM回款联动时无具体业务单据ID，按0处理
+                Long bizId = dtoItem.getBizId();
+                item.setBizId(bizId != null ? bizId : 0L);
+                if (bizId == null || bizId == 0L) {
+                    log.warn("[createFinanceReceipt][CRM回款明细未传 bizId，将按0处理; bizType={}]", dtoItem.getBizType());
+                }
                 item.setReceiptedPrice(BigDecimal.ZERO);
                 item.setReceiptPrice(dtoItem.getReceiptPrice() != null ? dtoItem.getReceiptPrice() : createReqDTO.getTotalPrice());
                 item.setRemark(dtoItem.getRemark());
@@ -76,6 +81,12 @@ public class ErpFinanceReceiptApiImpl implements ErpFinanceReceiptApi {
         log.info("[createFinanceReceipt] CRM回款联动创建ERP收款单成功, receiptId={}, crmReceivableId={}",
                 receiptId, createReqDTO.getCrmReceivableId());
         return success(receiptId);
+    }
+
+    @Override
+    public CommonResult<Boolean> approveFinanceReceiptForCrm(Long receiptId) {
+        financeReceiptService.updateFinanceReceiptStatus(receiptId, ErpAuditStatus.APPROVE.getStatus());
+        return success(true);
     }
 
     private Integer parseBizType(String bizTypeStr) {

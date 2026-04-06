@@ -10,6 +10,8 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import cn.iocoder.yudao.module.crm.api.contract.dto.CrmContractProductRespDTO;
+
 import java.util.Collection;
 import java.util.List;
 
@@ -28,5 +30,10 @@ public interface CrmContractApi {
     @Operation(summary = "通过合同编号列表查询合同")
     @Parameter(name = "ids", description = "合同编号列表", example = "1,2", required = true)
     CommonResult<List<CrmContractRespDTO>> getContractList(@RequestParam("ids") Collection<Long> ids);
+
+    @GetMapping(PREFIX + "/product-list")
+    @Operation(summary = "获取合同产品明细列表")
+    @Parameter(name = "contractId", description = "合同编号", example = "1", required = true)
+    CommonResult<List<CrmContractProductRespDTO>> getContractProductList(@RequestParam("contractId") Long contractId);
 
 }

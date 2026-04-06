@@ -51,4 +51,9 @@ public interface ComplianceAdverseEventService {
      */
     PageResult<ComplianceAdverseEventDO> getAdverseEventPage(ComplianceAdverseEventPageReqVO pageReqVO);
 
+    /**
+     * 更新不良事件审批状态（BPM 回调）
+     */
+    void updateAdverseEventStatus(Long id, Integer status);
+
 }

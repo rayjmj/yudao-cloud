@@ -137,22 +137,35 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
                     .setBatchId(item.getBatchId());
         });
 
-        // 3. 插入退货单（无 orderId，无 accountId）
+        // 3. 插入退货单
         ErpSaleReturnDO saleReturn = new ErpSaleReturnDO()
                 .setNo(no)
                 .setStatus(ErpAuditStatus.PROCESS.getStatus())
                 .setCustomerId(reqDTO.getCustomerId())
+                .setOrderId(reqDTO.getOrderId())
                 .setReturnTime(reqDTO.getReturnTime())
                 .setRemark(reqDTO.getRemark())
                 .setDiscountPercent(BigDecimal.ZERO)
                 .setOtherPrice(BigDecimal.ZERO)
                 .setRefundPrice(BigDecimal.ZERO);
+        // 关联原订单时，回写订单编号
+        if (reqDTO.getOrderId() != null) {
+            ErpSaleOrderDO saleOrder = saleOrderService.getSaleOrder(reqDTO.getOrderId());
+            if (saleOrder != null) {
+                saleReturn.setOrderNo(saleOrder.getNo());
+            }
+        }
         calculateTotalPrice(saleReturn, saleReturnItems);
         saleReturnMapper.insert(saleReturn);
 
         // 4. 插入退货项
         saleReturnItems.forEach(o -> o.setReturnId(saleReturn.getId()));
         saleReturnItemMapper.insertBatch(saleReturnItems);
+
+        // 5. 如果关联了销售订单，更新订单的退货数量
+        if (reqDTO.getOrderId() != null) {
+            updateSaleOrderReturnCount(reqDTO.getOrderId());
+        }
 
         return saleReturn.getId();
     }

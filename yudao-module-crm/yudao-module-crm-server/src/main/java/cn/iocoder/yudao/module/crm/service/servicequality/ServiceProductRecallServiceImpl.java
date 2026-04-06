@@ -77,4 +77,13 @@ public class ServiceProductRecallServiceImpl implements ServiceProductRecallServ
                 .divide(new BigDecimal(recall.getRecallCount()), 2, RoundingMode.HALF_UP);
     }
 
+    @Override
+    public void updateRecallStatus(Long id, Integer status) {
+        validateRecallExists(id);
+        ServiceProductRecallDO update = new ServiceProductRecallDO();
+        update.setId(id);
+        update.setStatus(status);
+        recallMapper.updateById(update);
+    }
+
 }

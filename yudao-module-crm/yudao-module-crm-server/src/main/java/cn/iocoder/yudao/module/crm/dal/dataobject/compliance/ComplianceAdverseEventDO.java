@@ -90,6 +90,13 @@ public class ComplianceAdverseEventDO extends BaseDO {
     private Integer nmpaReportStatus;
 
     /**
+     * 审批状态
+     *
+     * 0-草稿 1-审批中 2-已通过 3-已驳回
+     */
+    private Integer status;
+
+    /**
      * 备注
      */
     private String remark;

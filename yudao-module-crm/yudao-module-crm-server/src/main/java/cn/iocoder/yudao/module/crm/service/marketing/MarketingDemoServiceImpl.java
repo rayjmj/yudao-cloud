@@ -96,4 +96,15 @@ public class MarketingDemoServiceImpl implements MarketingDemoService {
         return demoRecordMapper.selectPage(pageReqVO);
     }
 
+    @Override
+    public void updateDemoRecordStatus(Long id, Integer status) {
+        if (demoRecordMapper.selectById(id) == null) {
+            throw exception(DEMO_RECORD_NOT_EXISTS);
+        }
+        MarketingDemoRecordDO updateObj = new MarketingDemoRecordDO();
+        updateObj.setId(id);
+        updateObj.setStatus(status);
+        demoRecordMapper.updateById(updateObj);
+    }
+
 }

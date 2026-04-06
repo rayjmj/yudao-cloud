@@ -2,14 +2,27 @@ package cn.iocoder.yudao.module.system.service.hr;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.bpm.api.attendance.BpmAttendanceApi;
+import cn.iocoder.yudao.module.bpm.api.attendance.dto.BpmAttendanceMonthlySummaryDTO;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskStatusEnum;
+import cn.iocoder.yudao.module.crm.api.incentive.CrmIncentiveApi;
+import cn.iocoder.yudao.module.crm.api.incentive.dto.CrmCommissionSummaryDTO;
+import cn.iocoder.yudao.module.erp.api.finance.ErpOaFinanceApi;
+import cn.iocoder.yudao.module.erp.api.finance.dto.ErpIntegratedJournalCreateReqDTO;
 import cn.iocoder.yudao.module.system.dal.dataobject.hr.*;
 import cn.iocoder.yudao.module.system.dal.mysql.hr.*;
+import cn.iocoder.yudao.module.system.framework.config.HrFinanceProperties;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -17,6 +30,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 
 @Service
 @Validated
+@Slf4j
 public class HrSalaryServiceImpl implements HrSalaryService {
     @Resource
     private HrSalaryStructureMapper structureMapper;
@@ -30,6 +44,16 @@ public class HrSalaryServiceImpl implements HrSalaryService {
     private HrSalaryRecordMapper recordMapper;
     @Resource
     private HrSalaryRecordItemMapper recordItemMapper;
+    @Resource
+    private ErpOaFinanceApi erpOaFinanceApi;
+    @Resource
+    private BpmAttendanceApi bpmAttendanceApi;
+    @Resource
+    private CrmIncentiveApi crmIncentiveApi;
+    @Resource
+    private HrEmployeeMapper employeeMapper;
+    @Resource
+    private HrFinanceProperties hrFinanceProperties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -278,8 +302,57 @@ public class HrSalaryServiceImpl implements HrSalaryService {
             item.setPostSalary(empSalary.getPostSalary() != null ? empSalary.getPostSalary() : BigDecimal.ZERO);
             item.setAllowance(BigDecimal.ZERO);
 
-            // 应发合计
-            BigDecimal gross = item.getBaseSalary().add(item.getPostSalary()).add(item.getAllowance());
+            // 查询员工的 userId（用于考勤和提成 API）
+            Long userId = null;
+            HrEmployeeDO employee = employeeMapper.selectById(empSalary.getEmployeeId());
+            if (employee != null) {
+                userId = employee.getUserId();
+            }
+
+            // === Fix 5: 考勤数据→加班费 ===
+            BigDecimal overtimePay = BigDecimal.ZERO;
+            if (userId != null) {
+                try {
+                    BpmAttendanceMonthlySummaryDTO attendance = bpmAttendanceApi.getMonthlySummary(userId, salaryMonth).getCheckedData();
+                    if (attendance != null && attendance.getOvertimeHours() != null
+                            && attendance.getOvertimeHours().compareTo(BigDecimal.ZERO) > 0) {
+                        // 加班费 = 加班小时 × (基本工资 / 21.75 / 8) × 1.5
+                        BigDecimal hourlyRate = empSalary.getBaseSalary()
+                                .divide(new BigDecimal("21.75"), 4, RoundingMode.HALF_UP)
+                                .divide(new BigDecimal("8"), 4, RoundingMode.HALF_UP);
+                        overtimePay = attendance.getOvertimeHours()
+                                .multiply(hourlyRate)
+                                .multiply(new BigDecimal("1.5"))
+                                .setScale(2, RoundingMode.HALF_UP);
+                    }
+                } catch (Exception e) {
+                    log.warn("[generateSalaryBatch][employeeId({}) 获取考勤汇总失败，加班费按0处理]", empSalary.getEmployeeId(), e);
+                }
+            }
+            item.setOvertimePay(overtimePay);
+
+            // === Fix 1: CRM提成→薪资 ===
+            BigDecimal commission = BigDecimal.ZERO;
+            if (userId != null) {
+                try {
+                    CrmCommissionSummaryDTO commissionSummary = crmIncentiveApi.getCommissionSummary(userId, salaryMonth).getCheckedData();
+                    if (commissionSummary != null && commissionSummary.getApprovedCommission() != null) {
+                        commission = commissionSummary.getApprovedCommission();
+                    }
+                } catch (Exception e) {
+                    log.warn("[generateSalaryBatch][employeeId({}) 获取提成汇总失败，提成按0处理]", empSalary.getEmployeeId(), e);
+                }
+            }
+            item.setCommission(commission);
+
+            // 绩效工资（暂按薪资档案中的绩效工资 × 默认系数1.0）
+            BigDecimal perfSalary = empSalary.getPerformanceSalary() != null ? empSalary.getPerformanceSalary() : BigDecimal.ZERO;
+            item.setPerformanceSalary(perfSalary);
+            item.setPerformanceRatio(BigDecimal.ONE);
+
+            // 应发合计 = 基本 + 岗位 + 津贴 + 加班费 + 提成 + 绩效
+            BigDecimal gross = item.getBaseSalary().add(item.getPostSalary()).add(item.getAllowance())
+                    .add(overtimePay).add(commission).add(perfSalary);
             item.setGrossSalary(gross);
 
             // 社保个人部分（简化：按固定比例计算）
@@ -322,5 +395,79 @@ public class HrSalaryServiceImpl implements HrSalaryService {
         // 4. 批量插入
         items.forEach(recordItemMapper::insert);
         return record.getId();
+    }
+
+    @Override
+    public void updateSalaryRecordStatus(Long id, Integer status) {
+        HrSalaryRecordDO record = recordMapper.selectById(id);
+        if (record == null) {
+            throw exception(HR_SALARY_RECORD_NOT_EXISTS);
+        }
+        recordMapper.updateById(HrSalaryRecordDO.builder().id(id).status(status).build());
+    }
+
+    @Override
+    public void updateSalaryAdjustStatus(Long id, Integer status) {
+        HrEmployeeSalaryDO salary = employeeSalaryMapper.selectById(id);
+        if (salary == null) {
+            throw exception(HR_EMPLOYEE_SALARY_NOT_EXISTS);
+        }
+        HrEmployeeSalaryDO updateObj = new HrEmployeeSalaryDO();
+        updateObj.setId(id);
+        updateObj.setStatus(status);
+        employeeSalaryMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void updateSalaryPayoutStatus(Long id, Integer status) {
+        HrSalaryRecordDO record = recordMapper.selectById(id);
+        if (record == null) {
+            throw exception(HR_SALARY_RECORD_NOT_EXISTS);
+        }
+        recordMapper.updateById(HrSalaryRecordDO.builder().id(id).status(status).build());
+        if (BpmTaskStatusEnum.APPROVE.getStatus().equals(status) && record.getJournalEntryId() == null) {
+            postPayrollJournalIfPossible(record);
+        }
+    }
+
+    /**
+     * 薪酬发放流程审批通过后生成 ERP 凭证（借方科目需配置 yudao.hr.finance.payroll-debit-account-id）
+     */
+    private void postPayrollJournalIfPossible(HrSalaryRecordDO record) {
+        if (hrFinanceProperties.getPayrollDebitAccountId() == null) {
+            log.warn("[postPayrollJournalIfPossible][recordId({}) 未配置 yudao.hr.finance.payroll-debit-account-id，跳过 ERP 凭证]", record.getId());
+            return;
+        }
+        if (record.getTotalNet() == null || record.getTotalNet().compareTo(BigDecimal.ZERO) <= 0) {
+            log.warn("[postPayrollJournalIfPossible][recordId({}) 实发金额无效，跳过 ERP 凭证]", record.getId());
+            return;
+        }
+        try {
+            LocalDate postingDate = parseSalaryMonthToDate(record.getSalaryMonth());
+            ErpIntegratedJournalCreateReqDTO dto = new ErpIntegratedJournalCreateReqDTO();
+            dto.setSourceType("HR_PAYROLL");
+            dto.setSourceId(record.getId());
+            dto.setPostingDate(postingDate);
+            dto.setDebitAccountId(hrFinanceProperties.getPayrollDebitAccountId());
+            dto.setAmount(record.getTotalNet());
+            dto.setRemark("薪酬发放-" + record.getSalaryMonth());
+            Long journalId = erpOaFinanceApi.createIntegratedJournal(dto).getCheckedData();
+            recordMapper.updateById(HrSalaryRecordDO.builder().id(record.getId()).journalEntryId(journalId).build());
+        } catch (Exception e) {
+            log.error("[postPayrollJournalIfPossible][recordId({}) 生成 ERP 凭证失败]", record.getId(), e);
+        }
+    }
+
+    private static LocalDate parseSalaryMonthToDate(String salaryMonth) {
+        if (salaryMonth == null) {
+            return LocalDate.now();
+        }
+        try {
+            String ymStr = salaryMonth.length() >= 7 ? salaryMonth.substring(0, 7) : salaryMonth;
+            YearMonth ym = YearMonth.parse(ymStr, DateTimeFormatter.ofPattern("yyyy-MM"));
+            return ym.atEndOfMonth();
+        } catch (Exception e) {
+            return LocalDate.now();
+        }
     }
 }

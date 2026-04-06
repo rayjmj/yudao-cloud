@@ -11,6 +11,11 @@ public interface HrRecruitmentService {
     HrRecruitmentDemandDO getDemand(Long id);
     PageResult<HrRecruitmentDemandDO> getDemandPage(Integer pageNo, Integer pageSize, String positionName, Long deptId, Integer status);
 
+    /**
+     * 更新需求状态（BPM 回调使用）
+     */
+    void updateDemandStatus(Long id, Integer status);
+
     Long createCandidate(HrCandidateDO candidate);
     void updateCandidate(HrCandidateDO candidate);
     void deleteCandidate(Long id);

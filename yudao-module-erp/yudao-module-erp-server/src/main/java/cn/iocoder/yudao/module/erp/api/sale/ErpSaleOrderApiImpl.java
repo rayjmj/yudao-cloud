@@ -1,8 +1,13 @@
 package cn.iocoder.yudao.module.erp.api.sale;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleOrderCreateReqDTO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import jakarta.annotation.Resource;
 import org.springframework.validation.annotation.Validated;
@@ -10,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -21,6 +27,10 @@ public class ErpSaleOrderApiImpl implements ErpSaleOrderApi {
 
     @Resource
     private ErpSaleOrderService saleOrderService;
+    @Resource
+    private ErpSaleOrderMapper saleOrderMapper;
+    @Resource
+    private ErpSaleOutMapper saleOutMapper;
 
     @Override
     public CommonResult<Long> createSaleOrder(ErpSaleOrderCreateReqDTO createReqDTO) {
@@ -50,6 +60,28 @@ public class ErpSaleOrderApiImpl implements ErpSaleOrderApi {
         // 3. 创建销售订单
         Long orderId = saleOrderService.createSaleOrder(saveReqVO);
         return success(orderId);
+    }
+
+    @Override
+    public CommonResult<Long> getFirstSaleOutIdByCrmContractId(Long contractId) {
+        if (contractId == null) {
+            return success(null);
+        }
+        List<ErpSaleOrderDO> orders = saleOrderMapper.selectListByCrmContractId(contractId);
+        if (CollUtil.isEmpty(orders)) {
+            return success(null);
+        }
+        for (ErpSaleOrderDO order : orders) {
+            List<ErpSaleOutDO> outs = saleOutMapper.selectListByOrderId(order.getId());
+            if (CollUtil.isEmpty(outs)) {
+                continue;
+            }
+            ErpSaleOutDO first = outs.stream().min(Comparator.comparing(ErpSaleOutDO::getId)).orElse(null);
+            if (first != null) {
+                return success(first.getId());
+            }
+        }
+        return success(null);
     }
 
 }

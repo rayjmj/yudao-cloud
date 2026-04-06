@@ -30,4 +30,8 @@ public class HrEmployeeSalaryDO extends TenantBaseDO {
     private String bankAccount;
     private LocalDate effectiveDate;
     private String processInstanceId;
+    /**
+     * 审批状态
+     */
+    private Integer status;
 }

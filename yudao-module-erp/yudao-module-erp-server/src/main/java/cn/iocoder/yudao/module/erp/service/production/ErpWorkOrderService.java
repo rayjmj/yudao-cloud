@@ -25,4 +25,11 @@ public interface ErpWorkOrderService {
 
     PageResult<ErpWorkOrderDO> getWorkOrderPage(ErpWorkOrderPageReqVO pageReqVO);
 
+    /**
+     * 完工入库：设置状态为已完工，回写 completedQuantity = planQuantity
+     *
+     * @param id 工单编号
+     */
+    void completeWorkOrder(Long id);
+
 }

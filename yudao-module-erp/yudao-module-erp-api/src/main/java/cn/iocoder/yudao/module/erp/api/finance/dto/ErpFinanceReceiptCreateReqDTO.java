@@ -40,6 +40,9 @@ public class ErpFinanceReceiptCreateReqDTO {
     @Data
     public static class Item {
 
+        @Schema(description = "业务单据编号（如销售出库单 ID），与 bizType 对应")
+        private Long bizId;
+
         @Schema(description = "业务类型（如销售订单）", example = "sale_order")
         private String bizType;
 

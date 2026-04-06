@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
@@ -105,5 +106,21 @@ public interface ErpSaleOrderService {
      * @return 销售订单项 List
      */
     List<ErpSaleOrderItemDO> getSaleOrderItemListByOrderIds(Collection<Long> orderIds);
+
+    /**
+     * 获得销售订单详情 VO（含订单项、产品、客户、创建人信息拼装）
+     *
+     * @param saleOrder 销售订单
+     * @return 销售订单详情 VO
+     */
+    ErpSaleOrderRespVO getSaleOrderDetail(ErpSaleOrderDO saleOrder);
+
+    /**
+     * 获得销售订单分页 VO（含订单项、产品、客户、创建人信息拼装）
+     *
+     * @param pageResult 销售订单分页数据
+     * @return 销售订单分页 VO
+     */
+    PageResult<ErpSaleOrderRespVO> getSaleOrderVOPage(PageResult<ErpSaleOrderDO> pageResult);
 
 }

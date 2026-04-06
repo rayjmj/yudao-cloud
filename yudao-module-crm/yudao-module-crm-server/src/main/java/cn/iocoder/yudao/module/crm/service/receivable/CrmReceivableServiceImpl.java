@@ -21,12 +21,15 @@ import cn.iocoder.yudao.module.crm.dal.redis.no.CrmNoRedisDAO;
 import cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
+import cn.iocoder.yudao.module.crm.framework.config.CrmFinanceReceiptProperties;
 import cn.iocoder.yudao.module.crm.framework.permission.core.annotations.CrmPermission;
 import cn.iocoder.yudao.module.crm.service.contract.CrmContractService;
+import cn.iocoder.yudao.module.crm.service.incentive.IncentiveService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.erp.api.finance.ErpFinanceReceiptApi;
 import cn.iocoder.yudao.module.erp.api.finance.dto.ErpFinanceReceiptCreateReqDTO;
+import cn.iocoder.yudao.module.erp.api.sale.ErpSaleOrderApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
@@ -82,6 +85,14 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
     private BpmProcessInstanceApi bpmProcessInstanceApi;
     @Resource
     private ErpFinanceReceiptApi erpFinanceReceiptApi;
+    @Resource
+    private ErpSaleOrderApi erpSaleOrderApi;
+    @Resource
+    private CrmFinanceReceiptProperties crmFinanceReceiptProperties;
+    @Resource
+    private CrmReceivableReceiptCompensationService receivableReceiptCompensationService;
+    @Resource
+    private IncentiveService incentiveService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -216,6 +227,13 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         // 3. 审批通过时，自动创建 ERP 收款单
         if (ObjUtil.equal(auditStatus, CrmAuditStatusEnum.APPROVE.getStatus())) {
             createErpFinanceReceiptFromReceivable(receivable);
+            // 4. 自动计提销售提成（按回款额）
+            try {
+                incentiveService.calculateCommissionForReceivable(
+                        receivable.getOwnerUserId(), receivable.getPrice(), receivable.getId());
+            } catch (Exception e) {
+                log.error("[updateReceivableAuditStatus][receivable({}) 自动计提提成失败]", receivable.getId(), e);
+            }
         }
     }
 
@@ -235,10 +253,33 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
             createReqDTO.setTotalPrice(receivable.getPrice());
             createReqDTO.setRemark("CRM回款[" + receivable.getNo() + "]审批通过自动创建");
 
-            erpFinanceReceiptApi.createFinanceReceipt(createReqDTO);
-            log.info("[createErpFinanceReceiptFromReceivable][receivable({}) 成功创建 ERP 收款单]", receivable.getId());
+            // 若有合同，尝试关联该合同下首张销售出库单，便于收款明细 bizId 核销（无出库则仍走默认明细）
+            if (receivable.getContractId() != null) {
+                Long saleOutId = erpSaleOrderApi.getFirstSaleOutIdByCrmContractId(receivable.getContractId()).getCheckedData();
+                if (saleOutId != null) {
+                    ErpFinanceReceiptCreateReqDTO.Item line = new ErpFinanceReceiptCreateReqDTO.Item();
+                    line.setBizType("sale_out");
+                    line.setBizId(saleOutId);
+                    line.setReceiptPrice(receivable.getPrice());
+                    line.setRemark("CRM回款核销出库");
+                    createReqDTO.setItems(ListUtil.of(line));
+                } else {
+                    log.warn("[createErpFinanceReceiptFromReceivable][receivable({}) contract({}) 下尚无销售出库，收款明细将使用默认行]",
+                            receivable.getId(), receivable.getContractId());
+                }
+            }
+
+            Long receiptId = erpFinanceReceiptApi.createFinanceReceipt(createReqDTO).getCheckedData();
+            log.info("[createErpFinanceReceiptFromReceivable][receivable({}) 成功创建 ERP 收款单 receiptId={}]", receivable.getId(), receiptId);
+
+            if (Boolean.TRUE.equals(crmFinanceReceiptProperties.getAutoApprove()) && receiptId != null) {
+                erpFinanceReceiptApi.approveFinanceReceiptForCrm(receiptId);
+                log.info("[createErpFinanceReceiptFromReceivable][receivable({}) 已自动审核 ERP 收款单]", receivable.getId());
+            }
         } catch (Exception e) {
-            log.error("[createErpFinanceReceiptFromReceivable][receivable({}) 创建 ERP 收款单失败]", receivable.getId(), e);
+            // 创建失败，写入补偿表，由定时任务重试
+            log.error("[createErpFinanceReceiptFromReceivable][receivable({}) 创建 ERP 收款单失败，写入补偿表]", receivable.getId(), e);
+            receivableReceiptCompensationService.createCompensation(receivable.getId(), e.getMessage());
         }
     }
 

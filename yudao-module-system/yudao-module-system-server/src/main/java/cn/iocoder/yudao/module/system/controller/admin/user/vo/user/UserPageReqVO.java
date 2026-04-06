@@ -19,6 +19,9 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @EqualsAndHashCode(callSuper = true)
 public class UserPageReqVO extends PageParam {
 
+    @Schema(description = "关键词，同时模糊匹配账号、昵称、手机号（与 username、mobile 互斥：传本字段时优先按关键词检索）", example = "芋")
+    private String keyword;
+
     @Schema(description = "用户账号，模糊匹配", example = "yudao")
     private String username;
 

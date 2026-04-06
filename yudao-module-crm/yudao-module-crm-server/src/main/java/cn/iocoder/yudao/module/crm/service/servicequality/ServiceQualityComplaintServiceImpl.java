@@ -16,7 +16,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.QUALITY_COMPLAINT_NOT_EXISTS;
@@ -121,6 +123,26 @@ public class ServiceQualityComplaintServiceImpl implements ServiceQualityComplai
             throw exception(QUALITY_COMPLAINT_NOT_EXISTS);
         }
         return complaint;
+    }
+
+    /**
+     * 合法的投诉状态值：0-新建 1-调查中 2-处理中 3-待回访 4-已关闭
+     */
+    private static final List<Integer> VALID_COMPLAINT_STATUSES = Arrays.asList(0, 1, 2, 3, 4);
+
+    @Override
+    public void updateComplaintStatus(Long id, Integer status) {
+        // 1. 校验投诉存在
+        validateComplaintExists(id);
+        // 2. 校验状态合法
+        if (!VALID_COMPLAINT_STATUSES.contains(status)) {
+            throw new IllegalArgumentException("质量投诉状态(" + status + ")不合法，合法值：0-新建 1-调查中 2-处理中 3-待回访 4-已关闭");
+        }
+        // 3. 更新状态
+        ServiceQualityComplaintDO update = new ServiceQualityComplaintDO();
+        update.setId(id);
+        update.setStatus(status);
+        complaintMapper.updateById(update);
     }
 
 }

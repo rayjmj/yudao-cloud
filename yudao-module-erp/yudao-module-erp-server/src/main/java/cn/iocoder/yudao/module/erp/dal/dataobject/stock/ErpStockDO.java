@@ -56,5 +56,9 @@ public class ErpStockDO extends BaseDO {
      * 库存数量
      */
     private BigDecimal count;
+    /**
+     * 预留数量（已被销售订单占用，尚未出库）
+     */
+    private BigDecimal reservedCount;
 
 }

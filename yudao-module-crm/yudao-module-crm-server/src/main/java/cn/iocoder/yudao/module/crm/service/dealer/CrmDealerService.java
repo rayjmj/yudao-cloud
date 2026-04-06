@@ -17,4 +17,13 @@ public interface CrmDealerService {
     CrmDealerDO getDealer(Long id);
 
     PageResult<CrmDealerDO> getDealerPage(CrmDealerPageReqVO pageReqVO);
+
+    /**
+     * 更新经销商准入状态
+     * 0-申请中 → 1-已准入 → 2-已冻结 → 3-已淘汰
+     *
+     * @param id     经销商编号
+     * @param status 目标状态
+     */
+    void updateDealerStatus(Long id, Integer status);
 }

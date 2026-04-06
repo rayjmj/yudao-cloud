@@ -22,4 +22,12 @@ public interface ErpProductPriceService {
 
     List<ErpProductPriceDO> getProductPriceListByProductId(Long productId);
 
+    /**
+     * 更新产品调价审批状态（BPM 回调使用）
+     *
+     * @param id     产品价格ID
+     * @param status BPM 流程状态
+     */
+    void updateProductPriceStatus(Long id, Integer status);
+
 }

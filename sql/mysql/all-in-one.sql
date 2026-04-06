@@ -446,6 +446,7 @@ CREATE TABLE `compliance_adverse_event` (
   `process_instance_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '审批流程实例编号',
   `trigger_recall` bit(1) NULL DEFAULT b'0' COMMENT '是否触发召回',
   `nmpa_report_status` tinyint NOT NULL DEFAULT 0 COMMENT '国家药监局上报状态（0-未上报 1-已上报 2-反馈已收）',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '审批状态（0-草稿 1-审批中 2-已通过 3-已驳回）',
   `remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '备注',
   `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -799,7 +800,7 @@ INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`,
                             `status`, `visible`, `keep_alive`, `always_show`,
                             `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 VALUES ('客户科室管理', '', 2, 10, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '客户管理' AND deleted = 0 LIMIT 1) t),
-        'customer-department', 'ep:office-building', 'crm/customerDepartment/index', 'CrmCustomerDepartment',
+        'customer-department', 'ep:office-building', 'crm/customer/department/index', 'CrmCustomerDepartment',
         0, 1, 1, 1,
         '1', NOW(), '1', NOW(), 0);
 
@@ -837,7 +838,7 @@ INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`,
                             `status`, `visible`, `keep_alive`, `always_show`,
                             `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 VALUES ('竞品动态管理', '', 2, 12, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '客户管理' AND deleted = 0 LIMIT 1) t),
-        'competitor-record', 'ep:data-analysis', 'crm/competitorRecord/index', 'CrmCompetitorRecord',
+        'competitor-record', 'ep:data-analysis', 'crm/competitor/index', 'CrmCompetitorRecord',
         0, 1, 1, 1,
         '1', NOW(), '1', NOW(), 0);
 
@@ -874,6 +875,8 @@ CREATE TABLE `marketing_academic_event` (
   `owner_user_id` bigint DEFAULT NULL COMMENT '负责人',
   `process_instance_id` varchar(64) DEFAULT NULL COMMENT '费用审批BPM流程',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `account_id` bigint DEFAULT NULL COMMENT '费用科目（ERP科目编号）',
+  `journal_entry_id` bigint DEFAULT NULL COMMENT 'ERP记账凭证编号',
   `creator` varchar(64) DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) DEFAULT '' COMMENT '更新者',
@@ -1513,6 +1516,36 @@ CREATE TABLE `erp_contract_order_compensation` (
   KEY `idx_status` (`status`),
   KEY `idx_next_retry_time` (`next_retry_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='合同创建订单失败补偿表';
+
+-- ===== 业务流程闭环优化 =====
+
+-- CRM 回款→ERP收款单 补偿表
+DROP TABLE IF EXISTS `crm_receivable_receipt_compensation`;
+CREATE TABLE `crm_receivable_receipt_compensation` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `receivable_id` bigint NOT NULL COMMENT 'CRM回款编号',
+  `retry_count` int DEFAULT 0 COMMENT '重试次数',
+  `max_retry` int DEFAULT 3 COMMENT '最大重试次数',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态：0-待处理 1-处理中 2-成功 3-失败',
+  `error_msg` text COMMENT '最后一次失败原因',
+  `success_receipt_id` bigint DEFAULT NULL COMMENT '成功创建的收款单ID',
+  `next_retry_time` datetime DEFAULT NULL COMMENT '下次重试时间',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`),
+  KEY `idx_receivable_id` (`receivable_id`),
+  KEY `idx_status` (`status`),
+  KEY `idx_next_retry_time` (`next_retry_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='CRM回款收款单补偿表';
+
+-- 回款收款单补偿定时任务
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('回款收款单补偿', 0, 'receivableReceiptCompensationJob', '', '0 */5 * * * ?', 3, 0, 0, '1', NOW(), '1', NOW(), 0)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
 
 -- ===== 来源: erp-cost-closing-job.sql =====
 -- 月末成本结转定时任务配置
@@ -2334,6 +2367,7 @@ CREATE TABLE `hr_employee_salary` (
     `bank_account`          varchar(50)   NULL     DEFAULT NULL COMMENT '工资卡账号',
     `effective_date`        date          NULL     DEFAULT NULL COMMENT '生效日期',
     `process_instance_id`   varchar(64)   NULL     DEFAULT NULL COMMENT '调薪审批流',
+    `status`                tinyint       NOT NULL DEFAULT 0 COMMENT '审批状态',
     `creator`               varchar(64)   NULL     DEFAULT '' COMMENT '创建者',
     `create_time`           datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updater`               varchar(64)   NULL     DEFAULT '' COMMENT '更新者',
@@ -2441,6 +2475,7 @@ CREATE TABLE `bpm_oa_expense` (
     `status`                tinyint       NOT NULL DEFAULT 0 COMMENT '0-草稿 1-审批中 2-已通过 3-已驳回 4-已付款',
     `budget_freeze_id`      bigint        NULL     DEFAULT NULL COMMENT '预算冻结记录ID',
     `payment_id`            bigint        NULL     DEFAULT NULL COMMENT 'ERP付款单ID',
+    `journal_entry_id`      bigint        NULL     DEFAULT NULL COMMENT 'ERP记账凭证ID',
     `creator`               varchar(64)   NULL     DEFAULT '' COMMENT '创建者',
     `create_time`           datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updater`               varchar(64)   NULL     DEFAULT '' COMMENT '更新者',
@@ -2886,8 +2921,31 @@ SET @certMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('证照管理查询', 'system:oa-certificate:query', 3, 1, @certMenuId, '', '', '', ''),
 ('证照管理创建', 'system:oa-certificate:create', 3, 2, @certMenuId, '', '', '', ''),
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES ('证照管理更新', 'system:oa-certificate:update', 3, 3, @certMenuId, '', '', '', '');
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES ('证照管理删除', 'system:oa-certificate:delete', 3, 4, @certMenuId, '', '', '', '');
+('证照管理更新', 'system:oa-certificate:update', 3, 3, @certMenuId, '', '', '', ''),
+('证照管理删除', 'system:oa-certificate:delete', 3, 4, @certMenuId, '', '', '', '');
+
+-- ===== HR + OA 菜单分配给超级管理员（role_id=1） =====
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.id IN (
+    @hrMenuId, @empMenuId, @schemeMenuId, @scoreMenuId, @salaryMenuId,
+    @recruitMenuId, @trainingMenuId, @transferMenuId,
+    @oaMenuId, @expenseMenuId, @payReqMenuId, @assetMenuId, @sealMenuId, @certMenuId
+  );
+
+-- HR + OA 按钮权限分配给超级管理员
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.type = 3
+  AND m.parent_id IN (
+    @empMenuId, @schemeMenuId, @scoreMenuId, @salaryMenuId,
+    @recruitMenuId, @trainingMenuId, @transferMenuId,
+    @expenseMenuId, @payReqMenuId, @assetMenuId, @sealMenuId, @certMenuId
+  );
 
 -- ===== 签收确认 DDL =====
 DROP TABLE IF EXISTS `erp_delivery_confirmation`;
@@ -3614,6 +3672,64 @@ WHERE m.deleted = b'0'
     @bank_transfer_menu_id, @bank_statement_menu_id,
     @currency_exchange_menu_id, @tax_template_menu_id,
     @finance_book_menu_id, @accounting_dimension_menu_id
+  );
+
+-- ===== CRM 模块菜单分配给超级管理员（role_id=1） =====
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.id IN (
+    @compliance_menu_id, @reg_cert_menu_id, @udi_trace_menu_id, @dealer_qual_menu_id, @adverse_event_menu_id,
+    @channel_menu_id, @dealer_menu_id, @policy_menu_id, @filing_menu_id,
+    @dept_menu_id, @doctor_menu_id, @competitor_menu_id,
+    @marketingMenuId, @academicEventMenuId, @demoStockMenuId, @trainingMenuId,
+    @serviceQualityMenuId, @qualityComplaintMenuId, @productRecallMenuId,
+    @incentiveMenuId, @salesTargetMenuId, @commissionRuleMenuId, @commissionRecordMenuId,
+    @rebatePolicyMenuId, @rebateRecordMenuId
+  );
+
+-- CRM 按钮权限分配给超级管理员
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.type = 3
+  AND m.parent_id IN (
+    @reg_cert_menu_id, @udi_trace_menu_id, @dealer_qual_menu_id, @adverse_event_menu_id,
+    @dealer_menu_id, @policy_menu_id, @filing_menu_id,
+    @dept_menu_id, @doctor_menu_id, @competitor_menu_id,
+    @academicEventMenuId, @demoStockMenuId, @trainingMenuId,
+    @qualityComplaintMenuId, @productRecallMenuId,
+    @salesTargetMenuId, @commissionRuleMenuId, @commissionRecordMenuId,
+    @rebatePolicyMenuId, @rebateRecordMenuId
+  );
+
+-- ===== ERP 模块菜单分配给超级管理员（role_id=1） =====
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.id IN (
+    @batchMenuId, @locationMenuId,
+    @invoiceMenuId, @invoiceListMenuId, @invoiceApplyMenuId,
+    @qualityMenuId, @signMenuId,
+    @productionMenuId, @bomMenuId, @workOrderMenuId, @pickingMenuId,
+    @dcMenuId
+  );
+
+-- ERP 按钮权限分配给超级管理员
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT 1, m.id, '1', NOW(), '1', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.deleted = b'0'
+  AND m.type = 3
+  AND m.parent_id IN (
+    @batchMenuId, @locationMenuId,
+    @invoiceListMenuId, @invoiceApplyMenuId,
+    @qualityMenuId, @signMenuId,
+    @bomMenuId, @workOrderMenuId, @pickingMenuId,
+    @dcMenuId
   );
 
 -- =============================================

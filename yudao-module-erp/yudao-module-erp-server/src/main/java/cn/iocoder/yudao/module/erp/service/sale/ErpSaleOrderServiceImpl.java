@@ -3,11 +3,15 @@ package cn.iocoder.yudao.module.erp.service.sale;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
@@ -18,6 +22,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseRequirementService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,22 +175,41 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         if (approve) {
             autoDispatchSaleOrder(id);
         }
+
+        // 4. 反审核时，释放预留库存
+        if (!approve) {
+            List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(id);
+            items.forEach(item -> stockService.releaseReservedStock(item.getProductId(), item.getCount()));
+        }
     }
 
     private void autoDispatchSaleOrder(Long saleOrderId) {
-        ErpSaleOrderDO saleOrder = saleOrderMapper.selectById(saleOrderId);
         List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(saleOrderId);
+        if (CollUtil.isEmpty(items)) {
+            return;
+        }
+
+        // 批量查询产品信息，避免 N+1
+        List<ErpProductDO> productList = productService.validProductList(
+                convertSet(items, ErpSaleOrderItemDO::getProductId));
+        Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
 
         for (ErpSaleOrderItemDO item : items) {
-            ErpProductDO product = productService.getProduct(item.getProductId());
+            ErpProductDO product = productMap.get(item.getProductId());
 
-            // 先检查成品库存
-            java.math.BigDecimal currentStock = stockService.getProductStock(item.getProductId(), null);
-            java.math.BigDecimal shortageQty = item.getCount().subtract(currentStock);
+            // 检查可用库存（总库存 - 已预留数量），防止并发超卖
+            BigDecimal availableStock = stockService.getAvailableStockCount(item.getProductId());
+            BigDecimal shortageQty = item.getCount().subtract(availableStock);
 
-            // 库存充足，无需生产或采购
-            if (shortageQty.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            if (shortageQty.compareTo(BigDecimal.ZERO) <= 0) {
+                // 库存充足，预留库存
+                stockService.reserveStock(item.getProductId(), item.getCount());
                 continue;
+            }
+
+            // 部分库存可用时，先预留可用部分
+            if (availableStock.compareTo(BigDecimal.ZERO) > 0) {
+                stockService.reserveStock(item.getProductId(), availableStock);
             }
 
             if (product.getProcurementType() != null && product.getProcurementType() == 1) {
@@ -236,6 +260,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateSaleOrderOutCount(Long id, Map<Long, BigDecimal> outCountMap) {
         List<ErpSaleOrderItemDO> orderItems = saleOrderItemMapper.selectListByOrderId(id);
         // 1. 更新每个销售订单项
@@ -256,6 +281,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateSaleOrderReturnCount(Long orderId, Map<Long, BigDecimal> returnCountMap) {
         List<ErpSaleOrderItemDO> orderItems = saleOrderItemMapper.selectListByOrderId(orderId);
         // 1. 更新每个销售订单项
@@ -338,6 +364,51 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             return Collections.emptyList();
         }
         return saleOrderItemMapper.selectListByOrderIds(orderIds);
+    }
+
+    // ==================== VO 拼装 ====================
+
+    @Override
+    public ErpSaleOrderRespVO getSaleOrderDetail(ErpSaleOrderDO saleOrder) {
+        List<ErpSaleOrderItemDO> saleOrderItemList = saleOrderItemMapper.selectListByOrderId(saleOrder.getId());
+        Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
+                convertSet(saleOrderItemList, ErpSaleOrderItemDO::getProductId));
+        return BeanUtils.toBean(saleOrder, ErpSaleOrderRespVO.class, saleOrderVO ->
+                saleOrderVO.setItems(BeanUtils.toBean(saleOrderItemList, ErpSaleOrderRespVO.Item.class, item -> {
+                    BigDecimal stockCount = stockService.getStockCount(item.getProductId());
+                    item.setStockCount(stockCount != null ? stockCount : BigDecimal.ZERO);
+                    MapUtils.findAndThen(productMap, item.getProductId(), product -> item.setProductName(product.getName())
+                            .setProductBarCode(product.getBarCode()).setProductUnitName(product.getUnitName()));
+                })));
+    }
+
+    @Override
+    public PageResult<ErpSaleOrderRespVO> getSaleOrderVOPage(PageResult<ErpSaleOrderDO> pageResult) {
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+        // 1.1 订单项
+        List<ErpSaleOrderItemDO> saleOrderItemList = saleOrderItemMapper.selectListByOrderIds(
+                convertSet(pageResult.getList(), ErpSaleOrderDO::getId));
+        Map<Long, List<ErpSaleOrderItemDO>> saleOrderItemMap = convertMultiMap(saleOrderItemList, ErpSaleOrderItemDO::getOrderId);
+        // 1.2 产品信息
+        Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
+                convertSet(saleOrderItemList, ErpSaleOrderItemDO::getProductId));
+        // 1.3 客户信息
+        Map<Long, ErpCustomerDO> customerMap = customerService.getCustomerMap(
+                convertSet(pageResult.getList(), ErpSaleOrderDO::getCustomerId));
+        // 1.4 管理员信息
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
+                convertSet(pageResult.getList(), saleOrder -> Long.parseLong(saleOrder.getCreator())));
+        // 2. 开始拼接
+        return BeanUtils.toBean(pageResult, ErpSaleOrderRespVO.class, saleOrder -> {
+            saleOrder.setItems(BeanUtils.toBean(saleOrderItemMap.get(saleOrder.getId()), ErpSaleOrderRespVO.Item.class,
+                    item -> MapUtils.findAndThen(productMap, item.getProductId(), product -> item.setProductName(product.getName())
+                            .setProductBarCode(product.getBarCode()).setProductUnitName(product.getUnitName()))));
+            saleOrder.setProductNames(CollUtil.join(saleOrder.getItems(), "，", ErpSaleOrderRespVO.Item::getProductName));
+            MapUtils.findAndThen(customerMap, saleOrder.getCustomerId(), supplier -> saleOrder.setCustomerName(supplier.getName()));
+            MapUtils.findAndThen(userMap, Long.parseLong(saleOrder.getCreator()), user -> saleOrder.setCreatorName(user.getNickname()));
+        });
     }
 
 }

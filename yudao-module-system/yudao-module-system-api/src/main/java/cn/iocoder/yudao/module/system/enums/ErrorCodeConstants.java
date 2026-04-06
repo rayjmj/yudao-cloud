@@ -256,15 +256,21 @@ public interface ErrorCodeConstants {
 
     // ========== OA 费用报销 1-002-055-000 ==========
     ErrorCode OA_EXPENSE_NOT_EXISTS = new ErrorCode(1_002_055_000, "费用报销不存在");
+    ErrorCode OA_EXPENSE_STATUS_NOT_ALLOW = new ErrorCode(1_002_055_001, "费用报销状态不允许操作");
+    ErrorCode OA_EXPENSE_AMOUNT_INVALID = new ErrorCode(1_002_055_002, "报销金额必须大于0");
+    ErrorCode OA_EXPENSE_BUDGET_EXCEEDED = new ErrorCode(1_002_055_003, "报销金额超出预算余额");
 
     // ========== OA 付款申请 1-002-056-000 ==========
     ErrorCode OA_PAYMENT_REQUEST_NOT_EXISTS = new ErrorCode(1_002_056_000, "付款申请不存在");
+    ErrorCode OA_PAYMENT_REQUEST_STATUS_NOT_ALLOW = new ErrorCode(1_002_056_001, "付款申请状态不允许操作");
+    ErrorCode OA_PAYMENT_REQUEST_AMOUNT_INVALID = new ErrorCode(1_002_056_002, "付款金额必须大于0");
 
     // ========== OA 固定资产 1-002-057-000 ==========
     ErrorCode OA_FIXED_ASSET_NOT_EXISTS = new ErrorCode(1_002_057_000, "固定资产不存在");
 
     // ========== OA 用印申请 1-002-058-000 ==========
     ErrorCode OA_SEAL_NOT_EXISTS = new ErrorCode(1_002_058_000, "用印申请不存在");
+    ErrorCode OA_SEAL_STATUS_NOT_ALLOW = new ErrorCode(1_002_058_001, "用印申请状态不允许操作");
 
     // ========== OA 证照管理 1-002-059-000 ==========
     ErrorCode OA_CERTIFICATE_NOT_EXISTS = new ErrorCode(1_002_059_000, "证照不存在");

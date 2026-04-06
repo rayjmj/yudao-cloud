@@ -85,4 +85,13 @@ public class ComplianceAdverseEventServiceImpl implements ComplianceAdverseEvent
         throw exception(ADVERSE_EVENT_NO_DUPLICATE, eventNo);
     }
 
+    @Override
+    public void updateAdverseEventStatus(Long id, Integer status) {
+        ComplianceAdverseEventDO adverseEvent = validateAdverseEventExists(id);
+        ComplianceAdverseEventDO update = new ComplianceAdverseEventDO();
+        update.setId(id);
+        update.setStatus(status);
+        adverseEventMapper.updateById(update);
+    }
+
 }

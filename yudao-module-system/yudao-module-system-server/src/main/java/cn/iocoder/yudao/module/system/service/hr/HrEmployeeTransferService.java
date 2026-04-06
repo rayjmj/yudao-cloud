@@ -20,4 +20,9 @@ public interface HrEmployeeTransferService {
      * 生效异动：更新员工档案对应字段
      */
     void effectTransfer(Long id);
+
+    /**
+     * 更新异动状态（BPM 回调使用）
+     */
+    void updateTransferStatus(Long id, Integer status);
 }

@@ -8,9 +8,11 @@ import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderPa
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -70,6 +72,15 @@ public interface ErpSaleOrderMapper extends BaseMapperX<ErpSaleOrderDO> {
 
     default ErpSaleOrderDO selectByNo(String no) {
         return selectOne(ErpSaleOrderDO::getNo, no);
+    }
+
+    /**
+     * 按 CRM 合同编号查询销售订单（按 id 升序，便于稳定关联首单）
+     */
+    default List<ErpSaleOrderDO> selectListByCrmContractId(Long contractId) {
+        return selectList(new LambdaQueryWrapper<ErpSaleOrderDO>()
+                .eq(ErpSaleOrderDO::getContractId, contractId)
+                .orderByAsc(ErpSaleOrderDO::getId));
     }
 
 }

@@ -23,4 +23,12 @@ public interface MarketingAcademicEventService {
 
     List<MarketingEventParticipantDO> getParticipantListByEventId(Long eventId);
 
+    /**
+     * 更新学术推广活动审批状态（BPM 回调使用）
+     *
+     * @param id     活动ID
+     * @param status BPM 流程状态
+     */
+    void updateEventStatus(Long id, Integer status);
+
 }

@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractProductDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.contract.CrmContractMapper;
 import cn.iocoder.yudao.module.crm.dal.mysql.contract.CrmContractProductMapper;
+import cn.iocoder.yudao.module.crm.dal.mysql.receivable.CrmReceivableMapper;
 import cn.iocoder.yudao.module.crm.dal.redis.no.CrmNoRedisDAO;
 import cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
@@ -30,7 +31,6 @@ import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
-import cn.iocoder.yudao.module.crm.service.receivable.CrmReceivableService;
 import cn.iocoder.yudao.module.erp.api.compensation.ErpContractOrderCompensationApi;
 import cn.iocoder.yudao.module.erp.api.sale.ErpSaleOrderApi;
 import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleOrderCreateReqDTO;
@@ -42,7 +42,6 @@ import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -94,8 +93,7 @@ public class CrmContractServiceImpl implements CrmContractService {
     @Resource
     private CrmContractConfigService contractConfigService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private CrmReceivableService receivableService;
+    private CrmReceivableMapper receivableMapper;
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
@@ -241,7 +239,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 1.1 校验存在
         CrmContractDO contract = validateContractExists(id);
         // 1.2 如果被 CrmReceivableDO 所使用，则不允许删除
-        if (receivableService.getReceivableCountByContractId(contract.getId()) > 0) {
+        if (receivableMapper.selectCountByContractId(contract.getId()) > 0) {
             throw exception(CONTRACT_DELETE_FAIL);
         }
 
@@ -362,7 +360,7 @@ public class CrmContractServiceImpl implements CrmContractService {
             ErpSaleOrderCreateReqDTO createReqDTO = new ErpSaleOrderCreateReqDTO();
             createReqDTO.setCustomerId(contract.getCustomerId());
             createReqDTO.setContractId(contract.getId());
-            createReqDTO.setSourceType(2); // 2-合同自动
+            createReqDTO.setSourceType(ErpSaleOrderCreateReqDTO.SOURCE_TYPE_CONTRACT);
             createReqDTO.setSaleUserId(contract.getOwnerUserId());
             createReqDTO.setOrderTime(contract.getOrderDate());
             createReqDTO.setRemark("CRM合同[" + contract.getNo() + "]审批通过自动创建");

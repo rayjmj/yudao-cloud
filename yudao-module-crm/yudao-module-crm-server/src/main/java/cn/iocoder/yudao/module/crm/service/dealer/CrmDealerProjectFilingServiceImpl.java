@@ -55,4 +55,13 @@ public class CrmDealerProjectFilingServiceImpl implements CrmDealerProjectFiling
     public PageResult<CrmDealerProjectFilingDO> getFilingPage(CrmDealerProjectFilingPageReqVO pageReqVO) {
         return filingMapper.selectPage(pageReqVO);
     }
+
+    @Override
+    public void updateFilingStatus(Long id, Integer status) {
+        validateFilingExists(id);
+        CrmDealerProjectFilingDO update = new CrmDealerProjectFilingDO();
+        update.setId(id);
+        update.setStatus(status);
+        filingMapper.updateById(update);
+    }
 }

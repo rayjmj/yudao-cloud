@@ -17,4 +17,20 @@ public interface HrTrainingService {
     void deleteRecord(Long id);
     HrTrainingRecordDO getRecord(Long id);
     PageResult<HrTrainingRecordDO> getRecordPage(Integer pageNo, Integer pageSize, Long courseId, Long employeeId);
+
+    /**
+     * 更新培训计划状态（0草稿 -> 1进行中 -> 2已完成）
+     *
+     * @param planId 培训计划ID
+     * @param status 目标状态
+     */
+    void updatePlanStatus(Long planId, Integer status);
+
+    /**
+     * 更新培训记录出勤状态
+     *
+     * @param recordId 培训记录ID
+     * @param attendStatus 出勤状态
+     */
+    void updateRecordAttendance(Long recordId, Integer attendStatus);
 }

@@ -112,4 +112,53 @@ public class ErpStockServiceImpl implements ErpStockService {
         return stockMapper.selectListByProductId(productId);
     }
 
+    @Override
+    public BigDecimal getAvailableStockCount(Long productId) {
+        BigDecimal totalCount = stockMapper.selectSumByProductId(productId);
+        BigDecimal reservedCount = stockMapper.selectReservedSumByProductId(productId);
+        totalCount = totalCount != null ? totalCount : BigDecimal.ZERO;
+        reservedCount = reservedCount != null ? reservedCount : BigDecimal.ZERO;
+        return totalCount.subtract(reservedCount);
+    }
+
+    @Override
+    public void reserveStock(Long productId, BigDecimal count) {
+        // 从各仓库中找到有库存的记录，累计预留
+        List<ErpStockDO> stocks = stockMapper.selectListByProductId(productId);
+        BigDecimal remaining = count;
+        for (ErpStockDO stock : stocks) {
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+            BigDecimal reserved = stock.getReservedCount() != null ? stock.getReservedCount() : BigDecimal.ZERO;
+            BigDecimal available = stock.getCount().subtract(reserved);
+            if (available.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal toReserve = remaining.min(available);
+            stockMapper.updateById(new ErpStockDO().setId(stock.getId())
+                    .setReservedCount(reserved.add(toReserve)));
+            remaining = remaining.subtract(toReserve);
+        }
+    }
+
+    @Override
+    public void releaseReservedStock(Long productId, BigDecimal count) {
+        List<ErpStockDO> stocks = stockMapper.selectListByProductId(productId);
+        BigDecimal remaining = count;
+        for (ErpStockDO stock : stocks) {
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+            BigDecimal reserved = stock.getReservedCount() != null ? stock.getReservedCount() : BigDecimal.ZERO;
+            if (reserved.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal toRelease = remaining.min(reserved);
+            stockMapper.updateById(new ErpStockDO().setId(stock.getId())
+                    .setReservedCount(reserved.subtract(toRelease)));
+            remaining = remaining.subtract(toRelease);
+        }
+    }
+
 }

@@ -77,5 +77,13 @@ public class MarketingAcademicEventDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 费用科目（ERP 科目编号）
+     */
+    private Long accountId;
+    /**
+     * ERP 记账凭证编号（活动结算入账）
+     */
+    private Long journalEntryId;
 
 }

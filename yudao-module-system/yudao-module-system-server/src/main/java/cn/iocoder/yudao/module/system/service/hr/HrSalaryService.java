@@ -49,4 +49,25 @@ public interface HrSalaryService {
      * @return 生成的工资记录ID
      */
     Long generateSalaryBatch(String salaryMonth, Long deptId);
+
+    /**
+     * 更新薪酬记录状态（BPM 回调使用）
+     */
+    void updateSalaryRecordStatus(Long id, Integer status);
+
+    /**
+     * 更新定薪/调薪审批状态（BPM 回调使用）
+     *
+     * @param id     员工薪资ID
+     * @param status BPM 流程状态
+     */
+    void updateSalaryAdjustStatus(Long id, Integer status);
+
+    /**
+     * 更新月度工资发放审批状态（BPM 回调使用）
+     *
+     * @param id     工资记录ID
+     * @param status BPM 流程状态
+     */
+    void updateSalaryPayoutStatus(Long id, Integer status);
 }

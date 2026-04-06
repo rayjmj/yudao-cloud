@@ -22,4 +22,10 @@ public interface ErpMaterialPickingMapper extends BaseMapperX<ErpMaterialPicking
                 .orderByDesc(ErpMaterialPickingDO::getId));
     }
 
+    default java.util.List<ErpMaterialPickingDO> selectListByWorkOrderIdAndStatus(Long workOrderId, Integer status) {
+        return selectList(new LambdaQueryWrapperX<ErpMaterialPickingDO>()
+                .eq(ErpMaterialPickingDO::getWorkOrderId, workOrderId)
+                .eq(ErpMaterialPickingDO::getStatus, status));
+    }
+
 }

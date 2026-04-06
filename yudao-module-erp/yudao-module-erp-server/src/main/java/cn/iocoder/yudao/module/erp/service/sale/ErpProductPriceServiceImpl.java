@@ -88,4 +88,13 @@ public class ErpProductPriceServiceImpl implements ErpProductPriceService {
         return price;
     }
 
+    @Override
+    public void updateProductPriceStatus(Long id, Integer status) {
+        validateProductPriceExists(id);
+        ErpProductPriceDO updateObj = new ErpProductPriceDO();
+        updateObj.setId(id);
+        updateObj.setStatus(status);
+        productPriceMapper.updateById(updateObj);
+    }
+
 }

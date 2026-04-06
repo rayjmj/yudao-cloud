@@ -89,5 +89,9 @@ public class ErpProductDO extends BaseDO {
      * BOM编号（自产品必填）
      */
     private Long bomId;
+    /**
+     * 默认供应商编号（外采品使用，用于自动创建采购订单）
+     */
+    private Long supplierId;
 
 }

@@ -78,4 +78,28 @@ public interface ErpStockService {
         return stock != null ? stock.getCount() : BigDecimal.ZERO;
     }
 
+    /**
+     * 获得产品的可用库存（总库存 - 预留数量）
+     *
+     * @param productId 产品编号
+     * @return 可用库存数量
+     */
+    BigDecimal getAvailableStockCount(Long productId);
+
+    /**
+     * 预留库存（销售订单审批通过时调用）
+     *
+     * @param productId 产品编号
+     * @param count 预留数量
+     */
+    void reserveStock(Long productId, BigDecimal count);
+
+    /**
+     * 释放预留库存（出库完成或订单取消时调用）
+     *
+     * @param productId 产品编号
+     * @param count 释放数量
+     */
+    void releaseReservedStock(Long productId, BigDecimal count);
+
 }

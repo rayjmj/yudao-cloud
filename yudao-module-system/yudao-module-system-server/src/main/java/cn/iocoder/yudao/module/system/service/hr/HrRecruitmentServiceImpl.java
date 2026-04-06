@@ -101,4 +101,13 @@ public class HrRecruitmentServiceImpl implements HrRecruitmentService {
     public List<HrInterviewDO> getInterviewListByCandidateId(Long candidateId) {
         return interviewMapper.selectListByCandidateId(candidateId);
     }
+
+    @Override
+    public void updateDemandStatus(Long id, Integer status) {
+        HrRecruitmentDemandDO demand = demandMapper.selectById(id);
+        if (demand == null) {
+            throw exception(HR_RECRUITMENT_DEMAND_NOT_EXISTS);
+        }
+        demandMapper.updateById(HrRecruitmentDemandDO.builder().id(id).status(status).build());
+    }
 }

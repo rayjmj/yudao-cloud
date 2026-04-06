@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.module.crm.api.contract.CrmContractApi;
+import cn.iocoder.yudao.module.crm.api.contract.dto.CrmContractProductRespDTO;
 import cn.iocoder.yudao.module.crm.api.contract.dto.CrmContractRespDTO;
 import cn.iocoder.yudao.module.erp.api.sale.dto.ErpSaleOrderCreateReqDTO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpContractOrderCompensationDO;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -100,8 +102,32 @@ public class ErpContractOrderCompensationServiceImpl implements ErpContractOrder
     }
 
     private ErpSaleOrderCreateReqDTO buildSaleOrderFromContract(CrmContractRespDTO contract) {
-        // TODO: 实现合同到订单的转换逻辑
-        return null;
+        // 1. 获取合同产品明细
+        List<CrmContractProductRespDTO> products = contractApi.getContractProductList(contract.getId()).getCheckedData();
+        if (products == null || products.isEmpty()) {
+            throw new IllegalStateException("合同[" + contract.getId() + "]无产品明细，无法创建销售订单");
+        }
+
+        // 2. 构建销售订单请求
+        ErpSaleOrderCreateReqDTO createReqDTO = new ErpSaleOrderCreateReqDTO();
+        createReqDTO.setCustomerId(contract.getCustomerId());
+        createReqDTO.setContractId(contract.getId());
+        createReqDTO.setSourceType(ErpSaleOrderCreateReqDTO.SOURCE_TYPE_CONTRACT);
+        createReqDTO.setSaleUserId(contract.getOwnerUserId());
+        createReqDTO.setOrderTime(contract.getOrderDate());
+        createReqDTO.setRemark("合同[" + contract.getNo() + "]补偿自动创建");
+
+        // 3. 构建订单明细
+        List<ErpSaleOrderCreateReqDTO.Item> items = products.stream().map(product -> {
+            ErpSaleOrderCreateReqDTO.Item item = new ErpSaleOrderCreateReqDTO.Item();
+            item.setProductId(product.getProductId());
+            item.setCount(product.getCount());
+            item.setProductPrice(product.getContractPrice() != null ? product.getContractPrice() : product.getProductPrice());
+            return item;
+        }).collect(Collectors.toList());
+        createReqDTO.setItems(items);
+
+        return createReqDTO;
     }
 
 }

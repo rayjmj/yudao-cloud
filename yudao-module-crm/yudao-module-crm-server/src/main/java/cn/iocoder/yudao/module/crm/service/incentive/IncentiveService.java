@@ -36,4 +36,29 @@ public interface IncentiveService {
     IncentiveDealerRebateRecordDO getRebateRecord(Long id);
     PageResult<IncentiveDealerRebateRecordDO> getRebateRecordPage(PageParam pageParam, Long dealerId, String periodValue, Integer auditStatus);
 
+    /**
+     * 更新提成发放审批状态（BPM 回调使用）
+     *
+     * @param id     提成记录ID
+     * @param status BPM 流程状态
+     */
+    void updateCommissionPayoutStatus(Long id, Integer status);
+
+    /**
+     * 更新经销商返利审批状态（BPM 回调使用）
+     *
+     * @param id     返利记录ID
+     * @param status BPM 流程状态
+     */
+    void updateRebateStatus(Long id, Integer status);
+
+    /**
+     * 回款审批通过后，自动计提销售提成
+     *
+     * @param ownerUserId 回款负责人（销售员）
+     * @param receivableAmount 回款金额
+     * @param receivableId 回款单ID（业务溯源）
+     */
+    void calculateCommissionForReceivable(Long ownerUserId, java.math.BigDecimal receivableAmount, Long receivableId);
+
 }

@@ -96,4 +96,33 @@ public class HrTrainingServiceImpl implements HrTrainingService {
     public PageResult<HrTrainingRecordDO> getRecordPage(Integer pageNo, Integer pageSize, Long courseId, Long employeeId) {
         return recordMapper.selectPage(pageNo, pageSize, courseId, employeeId);
     }
+
+    @Override
+    public void updatePlanStatus(Long planId, Integer status) {
+        HrTrainingPlanDO plan = planMapper.selectById(planId);
+        if (plan == null) {
+            throw exception(HR_TRAINING_PLAN_NOT_EXISTS);
+        }
+        // 校验状态流转：0草稿 -> 1进行中 -> 2已完成
+        Integer currentStatus = plan.getStatus();
+        if (!(currentStatus == 0 && status == 1) && !(currentStatus == 1 && status == 2)) {
+            throw exception(HR_TRAINING_PLAN_NOT_EXISTS); // 非法状态流转
+        }
+        HrTrainingPlanDO updateObj = new HrTrainingPlanDO();
+        updateObj.setId(planId);
+        updateObj.setStatus(status);
+        planMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void updateRecordAttendance(Long recordId, Integer attendStatus) {
+        HrTrainingRecordDO record = recordMapper.selectById(recordId);
+        if (record == null) {
+            throw exception(HR_TRAINING_PLAN_NOT_EXISTS); // 记录不存在
+        }
+        HrTrainingRecordDO updateObj = new HrTrainingRecordDO();
+        updateObj.setId(recordId);
+        updateObj.setAttendStatus(attendStatus);
+        recordMapper.updateById(updateObj);
+    }
 }

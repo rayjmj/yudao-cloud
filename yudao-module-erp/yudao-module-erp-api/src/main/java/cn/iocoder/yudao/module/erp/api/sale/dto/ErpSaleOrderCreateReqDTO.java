@@ -15,6 +15,11 @@ import java.util.List;
 @Data
 public class ErpSaleOrderCreateReqDTO {
 
+    /** 来源类型：手动创建 */
+    public static final int SOURCE_TYPE_MANUAL = 1;
+    /** 来源类型：合同自动创建 */
+    public static final int SOURCE_TYPE_CONTRACT = 2;
+
     @Schema(description = "客户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "客户编号不能为空")
     private Long customerId;

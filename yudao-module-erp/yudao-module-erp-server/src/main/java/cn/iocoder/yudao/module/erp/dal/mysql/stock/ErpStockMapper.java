@@ -64,4 +64,14 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
         return BigDecimal.valueOf(MapUtil.getDouble(result.get(0), "sumCount", 0D));
     }
 
+    default BigDecimal selectReservedSumByProductId(Long productId) {
+        List<Map<String, Object>> result = selectMaps(new QueryWrapper<ErpStockDO>()
+                .select("SUM(reserved_count) AS sumReserved")
+                .eq("product_id", productId));
+        if (CollUtil.isEmpty(result)) {
+            return BigDecimal.ZERO;
+        }
+        return BigDecimal.valueOf(MapUtil.getDouble(result.get(0), "sumReserved", 0D));
+    }
+
 }

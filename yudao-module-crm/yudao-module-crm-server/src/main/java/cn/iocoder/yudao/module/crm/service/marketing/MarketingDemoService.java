@@ -31,4 +31,12 @@ public interface MarketingDemoService {
 
     PageResult<MarketingDemoRecordDO> getDemoRecordPage(MarketingDemoRecordPageReqVO pageReqVO);
 
+    /**
+     * 更新样机借用审批状态（BPM 回调使用）
+     *
+     * @param id     借用记录ID
+     * @param status BPM 流程状态
+     */
+    void updateDemoRecordStatus(Long id, Integer status);
+
 }

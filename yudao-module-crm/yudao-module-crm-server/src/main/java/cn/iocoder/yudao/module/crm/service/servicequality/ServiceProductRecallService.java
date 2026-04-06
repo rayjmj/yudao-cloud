@@ -18,4 +18,9 @@ public interface ServiceProductRecallService {
 
     PageResult<ServiceProductRecallDO> getRecallPage(ServiceProductRecallPageReqVO pageReqVO);
 
+    /**
+     * 更新召回审批状态（BPM 回调）
+     */
+    void updateRecallStatus(Long id, Integer status);
+
 }

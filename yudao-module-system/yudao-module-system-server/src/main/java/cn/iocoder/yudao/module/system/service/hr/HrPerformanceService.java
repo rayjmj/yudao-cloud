@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.system.dal.dataobject.hr.HrPerformanceSchemeDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.hr.HrPerformanceScoreDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.hr.HrPerformanceScoreItemDO;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface HrPerformanceService {
@@ -26,5 +27,28 @@ public interface HrPerformanceService {
     HrPerformanceScoreDO getScore(Long id);
     List<HrPerformanceScoreItemDO> getScoreItemsByScoreId(Long scoreId);
     PageResult<HrPerformanceScoreDO> getScorePage(PageParam pageParam, Long userId, String periodValue, Integer status);
+
+    /**
+     * 计算绩效总分：汇总各指标的 得分 * 权重 / 100，并自动确定等级
+     *
+     * @param scoreId 绩效评分ID
+     */
+    void calculateTotalScore(Long scoreId);
+
+    /**
+     * 根据总分确定绩效等级
+     *
+     * @param totalScore 总分
+     * @return 等级 S/A/B/C/D
+     */
+    String determineGrade(BigDecimal totalScore);
+
+    /**
+     * 更新绩效评分审批状态（BPM 回调使用）
+     *
+     * @param id     绩效评分ID
+     * @param status BPM 流程状态
+     */
+    void updatePerformanceScoreStatus(Long id, Integer status);
 
 }

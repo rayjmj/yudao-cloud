@@ -13,6 +13,11 @@ public class ErpSaleReturnCreateReqDTO {
     @NotNull(message = "客户编号不能为空")
     private Long customerId;
 
+    /**
+     * 关联的销售订单编号（可选，投诉退货时如果能关联到原订单则传入）
+     */
+    private Long orderId;
+
     @NotNull(message = "退货时间不能为空")
     private LocalDateTime returnTime;
 

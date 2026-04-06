@@ -8,11 +8,16 @@ import cn.iocoder.yudao.module.crm.dal.dataobject.marketing.MarketingAcademicEve
 import cn.iocoder.yudao.module.crm.dal.dataobject.marketing.MarketingEventParticipantDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.marketing.MarketingAcademicEventMapper;
 import cn.iocoder.yudao.module.crm.dal.mysql.marketing.MarketingEventParticipantMapper;
+import cn.iocoder.yudao.module.erp.api.finance.ErpOaFinanceApi;
+import cn.iocoder.yudao.module.erp.api.finance.dto.ErpIntegratedJournalCreateReqDTO;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -20,6 +25,7 @@ import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.ACADEMIC_EVEN
 
 @Service
 @Validated
+@Slf4j
 public class MarketingAcademicEventServiceImpl implements MarketingAcademicEventService {
 
     @Resource
@@ -27,6 +33,9 @@ public class MarketingAcademicEventServiceImpl implements MarketingAcademicEvent
 
     @Resource
     private MarketingEventParticipantMapper participantMapper;
+
+    @Resource
+    private ErpOaFinanceApi erpOaFinanceApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -97,6 +106,52 @@ public class MarketingAcademicEventServiceImpl implements MarketingAcademicEvent
     private void validateEventExists(Long id) {
         if (eventMapper.selectById(id) == null) {
             throw exception(ACADEMIC_EVENT_NOT_EXISTS);
+        }
+    }
+
+    @Override
+    public void updateEventStatus(Long id, Integer status) {
+        MarketingAcademicEventDO event = eventMapper.selectById(id);
+        if (event == null) {
+            throw exception(ACADEMIC_EVENT_NOT_EXISTS);
+        }
+        MarketingAcademicEventDO updateObj = new MarketingAcademicEventDO();
+        updateObj.setId(id);
+        updateObj.setStatus(status);
+        eventMapper.updateById(updateObj);
+
+        // 活动结束(status=2)且有实际费用时，生成 ERP 费用凭证
+        if (status == 2 && event.getJournalEntryId() == null) {
+            postEventCostJournalIfPossible(event);
+        }
+    }
+
+    /**
+     * 营销活动结束后生成 ERP 费用凭证
+     */
+    private void postEventCostJournalIfPossible(MarketingAcademicEventDO event) {
+        if (event.getAccountId() == null) {
+            log.warn("[postEventCostJournalIfPossible][eventId({}) 未设置费用科目 accountId，跳过 ERP 凭证]", event.getId());
+            return;
+        }
+        BigDecimal amount = event.getActualCost() != null ? event.getActualCost() : event.getBudgetAmount();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            log.warn("[postEventCostJournalIfPossible][eventId({}) 费用金额无效，跳过 ERP 凭证]", event.getId());
+            return;
+        }
+        try {
+            ErpIntegratedJournalCreateReqDTO dto = new ErpIntegratedJournalCreateReqDTO();
+            dto.setSourceType("CRM_MARKETING_EVENT");
+            dto.setSourceId(event.getId());
+            dto.setPostingDate(event.getEndTime() != null ? event.getEndTime().toLocalDate() : LocalDate.now());
+            dto.setDebitAccountId(event.getAccountId());
+            dto.setAmount(amount);
+            dto.setRemark("营销活动费用-" + event.getName());
+            Long journalId = erpOaFinanceApi.createIntegratedJournal(dto).getCheckedData();
+            eventMapper.updateById(MarketingAcademicEventDO.builder().id(event.getId()).journalEntryId(journalId).build());
+            log.info("[postEventCostJournalIfPossible][eventId({}) 成功生成 ERP 凭证 journalId={}]", event.getId(), journalId);
+        } catch (Exception e) {
+            log.error("[postEventCostJournalIfPossible][eventId({}) 生成 ERP 凭证失败]", event.getId(), e);
         }
     }
 

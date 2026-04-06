@@ -11,6 +11,8 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -75,6 +77,20 @@ public class CrmDealerPricePolicyServiceImpl implements CrmDealerPricePolicyServ
     @Override
     public List<CrmDealerPricePolicyDO> getDealerPricePolicyListByDealerId(Long dealerId) {
         return dealerPricePolicyMapper.selectList(CrmDealerPricePolicyDO::getDealerId, dealerId);
+    }
+
+    @Override
+    public BigDecimal getEffectivePrice(Long dealerId, Long productId, LocalDate date) {
+        CrmDealerPricePolicyDO policy = dealerPricePolicyMapper.selectOne(
+                new LambdaQueryWrapperX<CrmDealerPricePolicyDO>()
+                        .eq(CrmDealerPricePolicyDO::getDealerId, dealerId)
+                        .eq(CrmDealerPricePolicyDO::getProductId, productId)
+                        .le(CrmDealerPricePolicyDO::getEffectiveDate, date)
+                        .ge(CrmDealerPricePolicyDO::getExpiryDate, date)
+                        .orderByDesc(CrmDealerPricePolicyDO::getId)
+                        .last("LIMIT 1")
+        );
+        return policy != null ? policy.getDealerPrice() : null;
     }
 
     private CrmDealerPricePolicyDO validateDealerPricePolicyExists(Long id) {

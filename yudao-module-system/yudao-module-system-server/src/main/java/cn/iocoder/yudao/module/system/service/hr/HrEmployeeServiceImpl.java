@@ -10,6 +10,8 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.LocalDate;
+
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.HR_EMPLOYEE_NOT_EXISTS;
 
@@ -23,6 +25,10 @@ public class HrEmployeeServiceImpl implements HrEmployeeService {
     @Override
     public Long createEmployee(HrEmployeeSaveReqVO createReqVO) {
         HrEmployeeDO employee = BeanUtils.toBean(createReqVO, HrEmployeeDO.class);
+        // 自动生成工号
+        employee.setEmployeeNo("EMP" + System.currentTimeMillis());
+        // 默认状态：在职
+        employee.setStatus(0);
         employeeMapper.insert(employee);
         return employee.getId();
     }
@@ -57,6 +63,32 @@ public class HrEmployeeServiceImpl implements HrEmployeeService {
     @Override
     public PageResult<HrEmployeeDO> getEmployeePage(PageParam pageParam, String name, String employeeNo, Integer employeeType, Integer status) {
         return employeeMapper.selectPage(pageParam, name, employeeNo, employeeType, status);
+    }
+
+    @Override
+    public void regularizeEmployee(Long id) {
+        HrEmployeeDO employee = employeeMapper.selectById(id);
+        if (employee == null) {
+            throw exception(HR_EMPLOYEE_NOT_EXISTS);
+        }
+        HrEmployeeDO updateObj = new HrEmployeeDO();
+        updateObj.setId(id);
+        updateObj.setEmployeeType(1); // 正式
+        updateObj.setRegularizationDate(LocalDate.now());
+        employeeMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void terminateEmployee(Long id, LocalDate leaveDate) {
+        HrEmployeeDO employee = employeeMapper.selectById(id);
+        if (employee == null) {
+            throw exception(HR_EMPLOYEE_NOT_EXISTS);
+        }
+        HrEmployeeDO updateObj = new HrEmployeeDO();
+        updateObj.setId(id);
+        updateObj.setStatus(1); // 离职
+        updateObj.setLeaveDate(leaveDate);
+        employeeMapper.updateById(updateObj);
     }
 
 }

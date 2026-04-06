@@ -17,4 +17,9 @@ public interface CrmDealerProjectFilingService {
     CrmDealerProjectFilingDO getFiling(Long id);
 
     PageResult<CrmDealerProjectFilingDO> getFilingPage(CrmDealerProjectFilingPageReqVO pageReqVO);
+
+    /**
+     * 更新报备审批状态（BPM 回调）
+     */
+    void updateFilingStatus(Long id, Integer status);
 }

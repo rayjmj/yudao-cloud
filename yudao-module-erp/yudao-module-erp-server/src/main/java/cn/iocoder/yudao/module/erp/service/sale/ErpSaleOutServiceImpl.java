@@ -77,6 +77,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     private ErpCustomerService customerService;
     @Resource
     private ErpProductBatchService productBatchService;
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.stock.ErpStockService stockService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -224,20 +226,26 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             }
         });
 
-        // 4. 审核通过时，增加客户已用信用额度；反审核时，扣减已用信用额度
+        // 4. 审核通过时，释放预留库存（出库已实际扣减库存，预留不再需要）
+        if (approve) {
+            saleOutItems.forEach(saleOutItem ->
+                    stockService.releaseReservedStock(saleOutItem.getProductId(), saleOutItem.getCount()));
+        }
+
+        // 5. 审核通过时，增加客户已用信用额度；反审核时，扣减已用信用额度
         if (approve) {
             crmCustomerApi.addUsedCredit(saleOut.getCustomerId(), saleOut.getTotalPrice());
         } else {
             crmCustomerApi.deductUsedCredit(saleOut.getCustomerId(), saleOut.getTotalPrice());
         }
 
-        // 5. 审核通过时，自动生成会计凭证
+        // 6. 审核通过时，自动生成会计凭证
         if (approve) {
             autoVoucherService.createAutoVoucher("sale_out", saleOut.getNo(), id,
                     saleOut.getTotalPrice(), "销售出库-" + saleOut.getNo());
         }
 
-        // 6. 审核通过时，自动生成开票申请草稿（状态=0 待审核）
+        // 7. 审核通过时，自动生成开票申请草稿（状态=0 待审核）
         if (approve) {
             ErpCustomerDO customer = customerService.getCustomer(saleOut.getCustomerId());
             if (customer != null) {

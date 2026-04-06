@@ -6,6 +6,8 @@ import cn.iocoder.yudao.module.crm.controller.admin.dealer.vo.CrmDealerPricePoli
 import cn.iocoder.yudao.module.crm.dal.dataobject.dealer.CrmDealerPricePolicyDO;
 import jakarta.validation.Valid;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -60,5 +62,16 @@ public interface CrmDealerPricePolicyService {
      * @return 价格政策列表
      */
     List<CrmDealerPricePolicyDO> getDealerPricePolicyListByDealerId(Long dealerId);
+
+    /**
+     * 查询指定经销商、产品在指定日期的有效价格
+     * 匹配条件：dealerId + productId + date 在 effectiveDate ~ expiryDate 之间
+     *
+     * @param dealerId  经销商编号
+     * @param productId 产品编号
+     * @param date      查询日期
+     * @return 有效经销价，无匹配返回 null
+     */
+    BigDecimal getEffectivePrice(Long dealerId, Long productId, LocalDate date);
 
 }
