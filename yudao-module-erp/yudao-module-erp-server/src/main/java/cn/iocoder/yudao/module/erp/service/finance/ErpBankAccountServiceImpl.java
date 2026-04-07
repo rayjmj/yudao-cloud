@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.erp.service.finance;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpBankAccountDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpBankAccountMapper;
@@ -99,6 +101,11 @@ public class ErpBankAccountServiceImpl implements ErpBankAccountService {
     @Override
     public ErpBankAccountDO getBankAccountByAccountId(Long accountId) {
         return bankAccountMapper.selectByAccountId(accountId);
+    }
+
+    @Override
+    public PageResult<ErpBankAccountDO> getBankAccountPage(ErpBankAccountPageReqVO pageReqVO) {
+        return bankAccountMapper.selectPage(pageReqVO);
     }
 
 }

@@ -1,6 +1,11 @@
 package cn.iocoder.yudao.module.erp.service.finance;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.glentry.ErpGlEntryPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.glentry.ErpGlEntryRespVO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpChartOfAccountDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpGlEntryDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpGlEntryMapper;
 import jakarta.annotation.Resource;
@@ -12,8 +17,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.GL_ENTRY_DEBIT_CREDIT_NOT_EQUAL;
 
 /**
@@ -27,6 +34,8 @@ public class ErpGlEntryServiceImpl implements ErpGlEntryService {
 
     @Resource
     private ErpGlEntryMapper glEntryMapper;
+    @Resource
+    private ErpChartOfAccountService chartOfAccountService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -106,6 +115,27 @@ public class ErpGlEntryServiceImpl implements ErpGlEntryService {
     @Override
     public boolean hasEntriesByAccountId(Long accountId) {
         return glEntryMapper.selectCountByAccountId(accountId) > 0;
+    }
+
+    @Override
+    public PageResult<ErpGlEntryRespVO> getGlEntryPage(ErpGlEntryPageReqVO pageReqVO) {
+        PageResult<ErpGlEntryDO> page = glEntryMapper.selectPage(pageReqVO);
+        if (CollUtil.isEmpty(page.getList())) {
+            return new PageResult<>(List.of(), page.getTotal());
+        }
+        Map<Long, ErpChartOfAccountDO> accountMap =
+                chartOfAccountService.getChartOfAccountMap(convertSet(page.getList(), ErpGlEntryDO::getAccountId));
+        List<ErpGlEntryRespVO> list = new ArrayList<>(page.getList().size());
+        for (ErpGlEntryDO entry : page.getList()) {
+            ErpGlEntryRespVO vo = BeanUtils.toBean(entry, ErpGlEntryRespVO.class);
+            ErpChartOfAccountDO acc = accountMap.get(entry.getAccountId());
+            if (acc != null) {
+                vo.setAccountCode(acc.getAccountCode());
+                vo.setAccountName(acc.getAccountName());
+            }
+            list.add(vo);
+        }
+        return new PageResult<>(list, page.getTotal());
     }
 
     // ========== 私有方法 ==========

@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.erp.controller.admin.finance;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountListReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountSaveReqVO;
@@ -70,6 +72,16 @@ public class ErpBankAccountController {
     public CommonResult<ErpBankAccountRespVO> getBankAccount(@RequestParam("id") Long id) {
         ErpBankAccountDO bankAccount = bankAccountService.getBankAccount(id);
         return success(buildBankAccountRespVO(bankAccount));
+    }
+
+    @GetMapping("/page")
+    @Operation(summary = "获得银行账户分页")
+    @PreAuthorize("@ss.hasPermission('erp:bank-account:query')")
+    public CommonResult<PageResult<ErpBankAccountRespVO>> getBankAccountPage(@Valid ErpBankAccountPageReqVO pageReqVO) {
+        PageResult<ErpBankAccountDO> pageResult = bankAccountService.getBankAccountPage(pageReqVO);
+        return success(new PageResult<>(
+                pageResult.getList().stream().map(this::buildBankAccountRespVO).collect(Collectors.toList()),
+                pageResult.getTotal()));
     }
 
     @GetMapping("/list")

@@ -58,8 +58,15 @@ public class GlobalExceptionHandler {
 
     /**
      * 忽略的 ServiceException 错误提示，避免打印过多 logger
+     * <p>
+     * 含 OAuth2 访问/刷新令牌常见未授权场景（与 {@code OAuth2TokenServiceImpl} 抛出文案一致），属预期业务结果而非需排查的异常。
      */
-    public static final Set<String> IGNORE_ERROR_MESSAGES = SetUtils.asSet("无效的刷新令牌");
+    public static final Set<String> IGNORE_ERROR_MESSAGES = SetUtils.asSet(
+            "无效的刷新令牌",
+            "刷新令牌已过期",
+            "访问令牌不存在",
+            "访问令牌已过期",
+            "您的账号已在其他设备登录，当前会话已失效");
 
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     private final String applicationName;

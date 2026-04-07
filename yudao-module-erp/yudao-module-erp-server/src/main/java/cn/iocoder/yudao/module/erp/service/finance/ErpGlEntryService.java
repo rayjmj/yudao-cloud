@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.erp.service.finance;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.glentry.ErpGlEntryPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.glentry.ErpGlEntryRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpGlEntryDO;
 
 import java.math.BigDecimal;
@@ -83,5 +86,10 @@ public interface ErpGlEntryService {
      * @return 是否有分录
      */
     boolean hasEntriesByAccountId(Long accountId);
+
+    /**
+     * 分页查询总账分录（含科目编码、名称）
+     */
+    PageResult<ErpGlEntryRespVO> getGlEntryPage(ErpGlEntryPageReqVO pageReqVO);
 
 }

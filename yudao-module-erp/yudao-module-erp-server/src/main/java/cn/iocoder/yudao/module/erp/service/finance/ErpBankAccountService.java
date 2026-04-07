@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.finance;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.bank.ErpBankAccountSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpBankAccountDO;
 import jakarta.validation.Valid;
@@ -26,5 +28,10 @@ public interface ErpBankAccountService {
     List<ErpBankAccountDO> getBankAccountListByChannelId(Long channelId);
 
     ErpBankAccountDO getBankAccountByAccountId(Long accountId);
+
+    /**
+     * 分页查询银行账户
+     */
+    PageResult<ErpBankAccountDO> getBankAccountPage(ErpBankAccountPageReqVO pageReqVO);
 
 }

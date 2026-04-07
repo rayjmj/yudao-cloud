@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.erp.dal.mysql.finance;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.glentry.ErpGlEntryPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpGlEntryDO;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -10,6 +12,18 @@ import java.util.List;
 
 @Mapper
 public interface ErpGlEntryMapper extends BaseMapperX<ErpGlEntryDO> {
+
+    default PageResult<ErpGlEntryDO> selectPage(ErpGlEntryPageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<ErpGlEntryDO>()
+                .eqIfPresent(ErpGlEntryDO::getAccountId, reqVO.getAccountId())
+                .eqIfPresent(ErpGlEntryDO::getVoucherType, reqVO.getVoucherType())
+                .eqIfPresent(ErpGlEntryDO::getFiscalYearId, reqVO.getFiscalYearId())
+                .eqIfPresent(ErpGlEntryDO::getFiscalPeriodId, reqVO.getFiscalPeriodId())
+                .geIfPresent(ErpGlEntryDO::getPostingDate, reqVO.getPostingDateStart())
+                .leIfPresent(ErpGlEntryDO::getPostingDate, reqVO.getPostingDateEnd())
+                .orderByDesc(ErpGlEntryDO::getPostingDate)
+                .orderByDesc(ErpGlEntryDO::getId));
+    }
 
     default List<ErpGlEntryDO> selectListByVoucher(String voucherType, Long voucherId) {
         return selectList(new LambdaQueryWrapperX<ErpGlEntryDO>()
