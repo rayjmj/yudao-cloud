@@ -2,20 +2,18 @@
 -- 线上会议菜单 SQL
 -- 在 yudao-cloud 对应库中执行
 -- 依赖：meeting_room.sql 已执行（会议室二级菜单已存在）
--- 菜单结构：工作流程 > 会议室(目录) > 会议室管理 / 线上会议 / 会议室预订
+-- 菜单结构：SHR > 会议室(目录) > 会议室管理 / 线上会议 / 会议室预订（与 meeting_room.sql 一致）
 -- ----------------------------
 
--- 获取会议室二级菜单 ID
--- 优先：path='meeting' 且父级为工作流程 /bpm（meeting_room.sql 标准结构）
--- 备选：path='meeting' 且父级为 HR系统 /hr
+-- 获取会议室二级菜单 ID：优先 SHR 下，其次历史挂在工作流程 /bpm 下的会议室
+SET @hr_parent_id = (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1);
 SET @bpm_parent_id = (SELECT COALESCE(
   (SELECT id FROM system_menu WHERE path = '/bpm' AND parent_id = 0 AND deleted = 0 LIMIT 1),
   1185
 ));
-SET @hr_parent_id = (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1);
 
-SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @bpm_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
-SET @meeting_parent_id = (SELECT COALESCE(@meeting_parent_id, (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @hr_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1)));
+SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @hr_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
+SET @meeting_parent_id = (SELECT COALESCE(@meeting_parent_id, (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @bpm_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1)));
 
 -- 线上会议（挂载到会议室二级菜单下，sort=15 位于会议室管理 10 与会议室预订 20 之间）
 -- component 必须与前端 views 路径一致：views/hr/meeting/online/index.vue -> hr/meeting/online/index

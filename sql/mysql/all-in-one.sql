@@ -45,7 +45,7 @@ DELETE FROM `system_menu` WHERE `name` = '开票申请查询' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '开票申请创建' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '开票申请更新' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '开票申请删除' AND `deleted` = 0;
--- 注意：不要删除「人力资源」一级菜单，它是系统已有菜单，人事管理和OA行政挂在其下
+-- 注意：不要删除 SHR（path=/hr）一级菜单，人事管理和 OA 行政挂在其下
 
 -- 清理菜单
 DELETE FROM `system_menu` WHERE `name` = 'BOM修改' AND `deleted` = 0;
@@ -678,11 +678,11 @@ VALUES ('项目报备', '', 1, 3, @channel_menu_id, 'dealer-project-filing', 'ep
 SET @filing_menu_id = LAST_INSERT_ID();
 
 INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('项目报备查询', 'crm:dealer-project-filing:query', 3, 1, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
-       ('项目报备创建', 'crm:dealer-project-filing:create', 3, 2, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
-       ('项目报备更新', 'crm:dealer-project-filing:update', 3, 3, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
-       ('项目报备删除', 'crm:dealer-project-filing:delete', 3, 4, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
-       ('项目报备导出', 'crm:dealer-project-filing:export', 3, 5, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0');
+VALUES ('项目报备查询', 'crm:dealer-filing:query', 3, 1, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
+       ('项目报备创建', 'crm:dealer-filing:create', 3, 2, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
+       ('项目报备更新', 'crm:dealer-filing:update', 3, 3, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
+       ('项目报备删除', 'crm:dealer-filing:delete', 3, 4, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0'),
+       ('项目报备导出', 'crm:dealer-filing:export', 3, 5, @filing_menu_id, '', '', '', '', 0, 1, 1, 1, '1', NOW(), '1', NOW(), b'0');
 
 -- ===== 来源: crm-hospital.sql =====
 -- ========================================================
@@ -2782,7 +2782,7 @@ CREATE TABLE `hr_employee_transfer` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='员工异动';
 
 -- ===== 菜单 =====
--- 注意：「人力资源」一级菜单是系统已有菜单，不需要创建
+-- 注意：SHR（path=/hr）一级菜单为系统已有，此处不创建
 
 -- 清理已有菜单（防止重复执行产生重复数据）
 DELETE FROM system_menu WHERE name IN (
@@ -2804,7 +2804,7 @@ DELETE FROM system_menu WHERE name IN (
 
 -- HR 人事管理
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
-VALUES ('人事管理', '', 1, 10, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '人力资源' AND deleted = 0 LIMIT 1) t), 'hr', 'ep:user', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+VALUES ('人事管理', '', 1, 10, (SELECT t.id FROM (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1) t), 'hr', 'ep:user', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @hrMenuId = LAST_INSERT_ID();
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
@@ -2876,53 +2876,55 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- OA行政 菜单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
-VALUES ('OA行政', '', 1, 20, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '人力资源' AND deleted = 0 LIMIT 1) t), 'oa', 'ep:office-building', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+VALUES ('OA行政', '', 1, 20, (SELECT t.id FROM (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1) t), 'oa', 'ep:office-building', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @oaMenuId = LAST_INSERT_ID();
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('费用报销', '', 2, 1, @oaMenuId, 'expense', 'ep:tickets', 'system/oa/expense/index', 'SystemOaExpense', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-SET @expenseMenuId = LAST_INSERT_ID();
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
-('费用报销查询', 'system:oa-expense:query', 3, 1, @expenseMenuId, '', '', '', ''),
-('费用报销创建', 'system:oa-expense:create', 3, 2, @expenseMenuId, '', '', '', ''),
-('费用报销更新', 'system:oa-expense:update', 3, 3, @expenseMenuId, '', '', '', ''),
-('费用报销删除', 'system:oa-expense:delete', 3, 4, @expenseMenuId, '', '', '', '');
-
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('付款申请', '', 2, 2, @oaMenuId, 'payment-request', 'ep:money', 'system/oa/paymentRequest/index', 'SystemOaPaymentRequest', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-SET @payReqMenuId = LAST_INSERT_ID();
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
-('付款申请查询', 'system:oa-payment-request:query', 3, 1, @payReqMenuId, '', '', '', ''),
-('付款申请创建', 'system:oa-payment-request:create', 3, 2, @payReqMenuId, '', '', '', ''),
-('付款申请更新', 'system:oa-payment-request:update', 3, 3, @payReqMenuId, '', '', '', ''),
-('付款申请删除', 'system:oa-payment-request:delete', 3, 4, @payReqMenuId, '', '', '', '');
-
-INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('固定资产', '', 2, 3, @oaMenuId, 'fixed-asset', 'ep:box', 'system/oa/asset/index', 'SystemOaFixedAsset', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('固定资产', '', 2, 1, @oaMenuId, 'fixed-asset', 'ep:box', 'system/oa/asset/index', 'SystemOaFixedAsset', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @assetMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
-('固定资产查询', 'system:oa-fixed-asset:query', 3, 1, @assetMenuId, '', '', '', ''),
-('固定资产创建', 'system:oa-fixed-asset:create', 3, 2, @assetMenuId, '', '', '', ''),
-('固定资产更新', 'system:oa-fixed-asset:update', 3, 3, @assetMenuId, '', '', '', ''),
-('固定资产删除', 'system:oa-fixed-asset:delete', 3, 4, @assetMenuId, '', '', '', '');
+('固定资产查询', 'system:oa-asset:query', 3, 1, @assetMenuId, '', '', '', ''),
+('固定资产创建', 'system:oa-asset:create', 3, 2, @assetMenuId, '', '', '', ''),
+('固定资产更新', 'system:oa-asset:update', 3, 3, @assetMenuId, '', '', '', ''),
+('固定资产删除', 'system:oa-asset:delete', 3, 4, @assetMenuId, '', '', '', '');
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('用印管理', '', 2, 4, @oaMenuId, 'seal', 'ep:stamp', 'system/oa/seal/index', 'SystemOaSeal', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('用印管理', '', 2, 2, @oaMenuId, 'seal', 'ep:stamp', 'system/oa/seal/index', 'SystemOaSeal', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @sealMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
-('用印管理查询', 'system:oa-seal:query', 3, 1, @sealMenuId, '', '', '', ''),
-('用印管理创建', 'system:oa-seal:create', 3, 2, @sealMenuId, '', '', '', ''),
-('用印管理更新', 'system:oa-seal:update', 3, 3, @sealMenuId, '', '', '', ''),
-('用印管理删除', 'system:oa-seal:delete', 3, 4, @sealMenuId, '', '', '', '');
+('用印管理查询', 'bpm:oa-seal:query', 3, 1, @sealMenuId, '', '', '', ''),
+('用印管理创建', 'bpm:oa-seal:create', 3, 2, @sealMenuId, '', '', '', ''),
+('用印管理更新', 'bpm:oa-seal:update', 3, 3, @sealMenuId, '', '', '', ''),
+('用印管理删除', 'bpm:oa-seal:delete', 3, 4, @sealMenuId, '', '', '', '');
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('证照管理', '', 2, 5, @oaMenuId, 'certificate', 'ep:document-copy', 'system/oa/certificate/index', 'SystemOaCertificate', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('证照管理', '', 2, 3, @oaMenuId, 'certificate', 'ep:document-copy', 'system/oa/certificate/index', 'SystemOaCertificate', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @certMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('证照管理查询', 'system:oa-certificate:query', 3, 1, @certMenuId, '', '', '', ''),
 ('证照管理创建', 'system:oa-certificate:create', 3, 2, @certMenuId, '', '', '', ''),
 ('证照管理更新', 'system:oa-certificate:update', 3, 3, @certMenuId, '', '', '', ''),
 ('证照管理删除', 'system:oa-certificate:delete', 3, 4, @certMenuId, '', '', '', '');
+
+-- 费用报销（BpmOaExpenseController，按钮权限 bpm:oa-expense:* 与 @PreAuthorize 一致）
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
+('费用报销', '', 2, 4, @oaMenuId, 'expense', 'ep:wallet-filled', 'system/oa/expense/index', 'SystemOaExpense', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @oaExpenseMenuId = LAST_INSERT_ID();
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
+('费用报销查询', 'bpm:oa-expense:query', 3, 1, @oaExpenseMenuId, '', '', '', ''),
+('费用报销创建', 'bpm:oa-expense:create', 3, 2, @oaExpenseMenuId, '', '', '', ''),
+('费用报销更新', 'bpm:oa-expense:update', 3, 3, @oaExpenseMenuId, '', '', '', ''),
+('费用报销删除', 'bpm:oa-expense:delete', 3, 4, @oaExpenseMenuId, '', '', '', '');
+
+-- 付款申请（BpmOaPaymentRequestController，按钮权限 bpm:oa-payment-request:*）
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
+('付款申请', '', 2, 5, @oaMenuId, 'payment-request', 'ep:money', 'system/oa/payment-request/index', 'SystemOaPaymentRequest', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @oaPayReqMenuId = LAST_INSERT_ID();
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
+('付款申请查询', 'bpm:oa-payment-request:query', 3, 1, @oaPayReqMenuId, '', '', '', ''),
+('付款申请创建', 'bpm:oa-payment-request:create', 3, 2, @oaPayReqMenuId, '', '', '', ''),
+('付款申请更新', 'bpm:oa-payment-request:update', 3, 3, @oaPayReqMenuId, '', '', '', ''),
+('付款申请删除', 'bpm:oa-payment-request:delete', 3, 4, @oaPayReqMenuId, '', '', '', '');
 
 -- ===== HR + OA 菜单分配给超级管理员（role_id=1） =====
 INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
@@ -2932,7 +2934,8 @@ WHERE m.deleted = b'0'
   AND m.id IN (
     @hrMenuId, @empMenuId, @schemeMenuId, @scoreMenuId, @salaryMenuId,
     @recruitMenuId, @trainingMenuId, @transferMenuId,
-    @oaMenuId, @expenseMenuId, @payReqMenuId, @assetMenuId, @sealMenuId, @certMenuId
+    @oaMenuId, @assetMenuId, @sealMenuId, @certMenuId,
+    @oaExpenseMenuId, @oaPayReqMenuId
   );
 
 -- HR + OA 按钮权限分配给超级管理员
@@ -2944,7 +2947,8 @@ WHERE m.deleted = b'0'
   AND m.parent_id IN (
     @empMenuId, @schemeMenuId, @scoreMenuId, @salaryMenuId,
     @recruitMenuId, @trainingMenuId, @transferMenuId,
-    @expenseMenuId, @payReqMenuId, @assetMenuId, @sealMenuId, @certMenuId
+    @assetMenuId, @sealMenuId, @certMenuId,
+    @oaExpenseMenuId, @oaPayReqMenuId
   );
 
 -- ===== 签收确认 DDL =====

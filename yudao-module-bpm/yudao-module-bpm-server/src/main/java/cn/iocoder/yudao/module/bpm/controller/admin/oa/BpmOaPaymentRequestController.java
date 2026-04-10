@@ -45,6 +45,15 @@ public class BpmOaPaymentRequestController {
         return success(true);
     }
 
+    @PostMapping("/submit")
+    @PreAuthorize("@ss.hasPermission('bpm:oa-payment-request:create')")
+    @Operation(summary = "提交付款申请审批")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    public CommonResult<Boolean> submitPaymentRequest(@RequestParam("id") Long id) {
+        paymentRequestService.submitPaymentRequest(id, getLoginUserId());
+        return success(true);
+    }
+
     @DeleteMapping("/delete")
     @PreAuthorize("@ss.hasPermission('bpm:oa-payment-request:delete')")
     @Operation(summary = "删除付款申请")

@@ -401,7 +401,7 @@ VALUES
 -- 清理考勤相关的角色菜单关联
 DELETE FROM `system_role_menu` WHERE `menu_id` IN (
     SELECT `id` FROM `system_menu` WHERE `name` IN (
-        'HR系统', '考勤管理',
+        'SHR', '人力资源', 'HR系统', '考勤管理',
         '考勤组管理', '考勤组查询', '考勤组创建', '考勤组更新', '考勤组删除',
         '排班管理', '排班查询', '排班创建', '排班删除',
         '打卡记录', '打卡记录查询', '打卡记录导出',
@@ -431,11 +431,11 @@ DELETE FROM `system_menu` WHERE `name` IN (
     '考勤设置', '考勤机管理'
 );
 DELETE FROM `system_menu` WHERE `name` = '考勤管理';
-DELETE FROM `system_menu` WHERE `name` = 'HR系统' AND `path` = '/hr';
+DELETE FROM `system_menu` WHERE `name` IN ('SHR', '人力资源', 'HR系统') AND `path` = '/hr';
 
--- 一级菜单：HR系统
+-- 一级菜单：SHR（侧栏 i18n sys.menu.hrRoot；历史曾用名 人力资源 / HR系统）
 INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('HR系统', '', 1, 55, 0, '/hr', 'ep:avatar', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.hrRoot', 'admin', NOW(), 'admin', NOW(), b'0');
+VALUES ('SHR', '', 1, 55, 0, '/hr', 'ep:avatar', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.hrRoot', 'admin', NOW(), 'admin', NOW(), b'0');
 SET @hr_menu_id = LAST_INSERT_ID();
 
 -- 二级菜单：考勤管理

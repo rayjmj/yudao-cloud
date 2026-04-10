@@ -150,8 +150,8 @@ VALUES ('汇报催报 Job', 2, 'reportRemindJob', '', '0 0/30 * * * ?',
 -- 初始化汇报管理菜单
 -- =============================================
 -- 菜单结构：
--- 工作流程 (id=1185)
---   └── 汇报管理 (id=2930, sort=30)  ← 与「流程管理」「审批中心」平级
+-- SHR（path=/hr）
+--   └── 汇报管理 (id=2930, sort=30)
 --       ├── 汇报模板 (id=2931)
 --       │   ├── 模板查询 (id=2932)
 --       │   ├── 模板创建 (id=2933)
@@ -161,11 +161,14 @@ VALUES ('汇报催报 Job', 2, 'reportRemindJob', '', '0 0/30 * * * ?',
 --       │   └── 汇报查询 (id=2937)
 --       └── 汇报统计 (id=2938)
 --           └── 统计查询 (id=2939)
+-- 依赖：已存在 SHR 一级菜单（path='/hr'）
 
--- 二级目录：汇报管理（parent_id=1185，与流程管理/审批中心平级）
+SET @shr_root_id = (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1);
+
+-- 二级目录：汇报管理（挂在 SHR 下）
 -- 使用 ON DUPLICATE KEY UPDATE 避免重复执行脚本时报主键冲突
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (2930, '汇报管理', '', 1, 30, 1185, 'report', 'ep:document', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.reportManager', '1', NOW(), '1', NOW(), b'0')
+VALUES (2930, '汇报管理', '', 1, 30, @shr_root_id, 'report', 'ep:document', NULL, NULL, 0, b'1', b'1', b'1', 'sys.menu.reportManager', '1', NOW(), '1', NOW(), b'0')
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `sort` = VALUES(`sort`), `parent_id` = VALUES(`parent_id`), `path` = VALUES(`path`), `icon` = VALUES(`icon`), `updater` = VALUES(`updater`), `update_time` = VALUES(`update_time`);
 
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)

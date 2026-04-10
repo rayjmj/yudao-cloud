@@ -74,24 +74,20 @@ CREATE TABLE IF NOT EXISTS `meeting_booking` (
 -- ALTER TABLE `meeting_booking` ADD KEY `idx_meeting_booking_meeting_id` (`meeting_id`);
 
 -- ----------------------------
--- 3. 菜单 SQL（挂载于工作流程一级菜单下）
--- 菜单结构：工作流程 > 会议室(目录) > 会议室管理/会议室预订
--- 执行前请确保工作流程一级菜单已存在（name='工作流程', path='/bpm', id 通常为 1185）
--- 若表 system_menu 有 tenant_id 等字段，请按项目规范在 INSERT 中补全
+-- 3. 菜单 SQL（挂载于 SHR 一级菜单下，path=/hr）
+-- 菜单结构：SHR > 会议室(目录) > 会议室管理/会议室预订
+-- 依赖：已存在 SHR 一级菜单（path='/hr'，如 attendance.sql 或 patch_menu_hr_root_shr.sql）
 -- ----------------------------
 
--- 3.1 获取工作流程一级菜单 ID（path='/bpm'），若未找到则使用 1185
-SET @bpm_parent_id = (SELECT COALESCE(
-  (SELECT id FROM system_menu WHERE path = '/bpm' AND parent_id = 0 AND deleted = 0 LIMIT 1),
-  1185
-));
+-- 3.1 SHR 根菜单 ID
+SET @shr_parent_id = (SELECT id FROM system_menu WHERE path = '/hr' AND parent_id = 0 AND deleted = 0 LIMIT 1);
 
--- 3.2 会议室（二级目录菜单，挂在工作流程下）
+-- 3.2 会议室（二级目录菜单，挂在 SHR 下）
 INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, i18n_key, creator, create_time, updater, update_time, deleted)
-VALUES ('会议室', '', 1, 15, @bpm_parent_id, 'meeting', 'ep:calendar', '', NULL, 0, b'1', b'1', b'1', 'sys.menu.meeting', '1', NOW(), '1', NOW(), 0);
+VALUES ('会议室', '', 1, 15, @shr_parent_id, 'meeting', 'ep:calendar', '', NULL, 0, b'1', b'1', b'1', 'sys.menu.meeting', '1', NOW(), '1', NOW(), 0);
 
 -- 3.3 获取会议室二级菜单 ID
-SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @bpm_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
+SET @meeting_parent_id = (SELECT id FROM system_menu WHERE path = 'meeting' AND parent_id = @shr_parent_id AND deleted = 0 ORDER BY id DESC LIMIT 1);
 
 -- 3.4 会议室管理（挂载到会议室二级菜单下）
 -- component 必须与前端 views 路径一致：views/hr/meeting/room/index.vue -> hr/meeting/room/index
