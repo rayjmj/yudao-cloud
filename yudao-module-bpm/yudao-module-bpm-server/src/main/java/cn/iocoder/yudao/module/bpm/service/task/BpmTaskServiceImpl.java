@@ -49,6 +49,7 @@ import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricProcessInstance;
 import org.flowable.engine.runtime.ActivityInstance;
 import org.flowable.engine.runtime.Execution;
+import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.DelegationState;
 import org.flowable.task.api.Task;
@@ -63,6 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -147,6 +149,75 @@ public class BpmTaskServiceImpl implements BpmTaskService {
         }
         List<Task> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
         return new PageResult<>(tasks, count);
+    }
+
+    @Override
+    public List<BpmTaskWorkbenchChartPointRespVO> getWorkbenchTodoFinishedTrend(Long userId, int days) {
+        if (days < 1 || days > 31) {
+            days = 7;
+        }
+        LocalDate today = LocalDate.now();
+        Date rangeStart = DateUtils.of(today.minusDays(days - 1).atStartOfDay());
+        Date rangeEndExclusive = DateUtils.of(today.plusDays(1).atStartOfDay());
+
+        HistoricTaskInstanceQuery query = historyService.createHistoricTaskInstanceQuery()
+                .finished()
+                .taskAssignee(String.valueOf(userId))
+                .taskCompletedAfter(rangeStart)
+                .taskCompletedBefore(rangeEndExclusive);
+        List<HistoricTaskInstance> tasks = query.list();
+        tasks.removeIf(task -> START_USER_NODE_ID.equals(task.getTaskDefinitionKey()));
+
+        Map<LocalDate, Long> countMap = new HashMap<>();
+        for (HistoricTaskInstance task : tasks) {
+            if (task.getEndTime() == null) {
+                continue;
+            }
+            LocalDate d = DateUtils.of(task.getEndTime()).toLocalDate();
+            countMap.merge(d, 1L, Long::sum);
+        }
+        List<BpmTaskWorkbenchChartPointRespVO> result = new ArrayList<>(days);
+        for (int i = days - 1; i >= 0; i--) {
+            LocalDate d = today.minusDays(i);
+            result.add(new BpmTaskWorkbenchChartPointRespVO(d.toString(), countMap.getOrDefault(d, 0L)));
+        }
+        return result;
+    }
+
+    @Override
+    public List<BpmTaskWorkbenchTodoMixItemRespVO> getWorkbenchTodoMix(Long userId) {
+        List<Task> tasks = taskService.createTaskQuery()
+                .taskAssignee(String.valueOf(userId))
+                .active()
+                .list();
+        if (CollUtil.isEmpty(tasks)) {
+            return Collections.emptyList();
+        }
+        Map<String, Long> countByDefId = new HashMap<>();
+        for (Task task : tasks) {
+            countByDefId.merge(task.getProcessDefinitionId(), 1L, Long::sum);
+        }
+        Map<String, ProcessDefinition> defMap = bpmProcessDefinitionService.getProcessDefinitionMap(
+                new HashSet<>(countByDefId.keySet()));
+        List<BpmTaskWorkbenchTodoMixItemRespVO> result = new ArrayList<>();
+        for (Map.Entry<String, Long> e : countByDefId.entrySet()) {
+            ProcessDefinition def = defMap.get(e.getKey());
+            String name;
+            if (def != null) {
+                name = StrUtil.blankToDefault(def.getName(), def.getKey());
+            } else {
+                name = StrUtil.subBefore(e.getKey(), ":", false);
+            }
+            if (StrUtil.isBlank(name)) {
+                name = e.getKey();
+            }
+            BpmTaskWorkbenchTodoMixItemRespVO vo = new BpmTaskWorkbenchTodoMixItemRespVO();
+            vo.setName(name);
+            vo.setCount(e.getValue());
+            result.add(vo);
+        }
+        result.sort(Comparator.comparing(BpmTaskWorkbenchTodoMixItemRespVO::getCount).reversed());
+        return result;
     }
 
     @Override

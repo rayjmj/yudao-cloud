@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingL
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingOccupiedSlotRespVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingSaveReqVO;
+import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingWeekCountRespVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
 
 import jakarta.validation.Valid;
@@ -34,4 +35,9 @@ public interface MeetingBookingService {
 
     /** 返回该会议室该日已占用时段（用于 available-slots，前端计算可选时段或禁用时间） */
     List<MeetingBookingOccupiedSlotRespVO> getOccupiedSlots(Long roomId, LocalDate date);
+
+    /**
+     * 工作台：当前用户本周（周一至周日）各日开始的会议场次数
+     */
+    MeetingBookingWeekCountRespVO getMyWeekMeetingCounts(Long userId);
 }

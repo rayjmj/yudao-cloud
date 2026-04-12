@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingL
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingOccupiedSlotRespVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingSaveReqVO;
+import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingWeekCountRespVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.meeting.MeetingBookingMapper;
 import cn.iocoder.yudao.module.infra.service.meeting.MeetingRoomService;
@@ -18,8 +19,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.List;
@@ -203,6 +206,33 @@ public class MeetingBookingServiceImpl implements MeetingBookingService {
                     return vo;
                 })
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public MeetingBookingWeekCountRespVO getMyWeekMeetingCounts(Long userId) {
+        LocalDate today = LocalDate.now();
+        LocalDate monday = today.with(DayOfWeek.MONDAY);
+        LocalDate sunday = monday.plusDays(6);
+        LocalDateTime weekStart = monday.atStartOfDay();
+        LocalDateTime weekEnd = monday.plusWeeks(1).atStartOfDay();
+        List<MeetingBookingDO> list = meetingBookingMapper.selectMyOverlappingWeek(userId, weekStart, weekEnd);
+        int[] counts = new int[7];
+        for (MeetingBookingDO b : list) {
+            if (b.getStartTime() == null) {
+                continue;
+            }
+            LocalDate d = b.getStartTime().toLocalDate();
+            if (d.isBefore(monday) || d.isAfter(sunday)) {
+                continue;
+            }
+            int idx = d.getDayOfWeek().getValue() - 1;
+            counts[idx]++;
+        }
+        List<Integer> out = new ArrayList<>(7);
+        for (int c : counts) {
+            out.add(c);
+        }
+        return new MeetingBookingWeekCountRespVO(out);
     }
 
     private void validateTimeConflict(Long roomId, LocalDateTime start, LocalDateTime end, Long excludeId) {

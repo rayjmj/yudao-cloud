@@ -62,6 +62,20 @@ public interface MeetingBookingMapper extends BaseMapperX<MeetingBookingDO> {
                 .orderByAsc(MeetingBookingDO::getStartTime));
     }
 
+    /**
+     * 本人预约、与 [weekStart, weekEnd) 时间段有交集的有效会议（不含已取消），用于工作台本周场次统计
+     */
+    default List<MeetingBookingDO> selectMyOverlappingWeek(Long bookerId, LocalDateTime weekStart, LocalDateTime weekEnd) {
+        return selectList(new LambdaQueryWrapperX<MeetingBookingDO>()
+                .eq(MeetingBookingDO::getBookerId, bookerId)
+                .in(MeetingBookingDO::getStatus,
+                        MeetingBookingDO.STATUS_BOOKED,
+                        MeetingBookingDO.STATUS_SIGNED,
+                        MeetingBookingDO.STATUS_ENDED)
+                .lt(MeetingBookingDO::getStartTime, weekEnd)
+                .gt(MeetingBookingDO::getEndTime, weekStart));
+    }
+
     /** 将已过期的「已预约」自动标记为「已结束」（查询时懒更新） */
     default int updateExpiredToEnded(LocalDateTime now) {
         return update(new LambdaUpdateWrapper<MeetingBookingDO>()

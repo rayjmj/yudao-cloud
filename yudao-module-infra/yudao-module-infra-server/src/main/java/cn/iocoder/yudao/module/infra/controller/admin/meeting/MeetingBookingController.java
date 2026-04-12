@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingO
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingRespVO;
 import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingSaveReqVO;
+import cn.iocoder.yudao.module.infra.controller.admin.meeting.vo.MeetingBookingWeekCountRespVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingBookingDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.meeting.MeetingRoomDO;
 import cn.iocoder.yudao.module.infra.service.meeting.MeetingBookingService;
@@ -98,6 +99,12 @@ public class MeetingBookingController {
             if (d != null) fillRoomAndBookerName(vo, d);
         });
         return success(voPage);
+    }
+
+    @GetMapping("/my-week-meeting-counts")
+    @Operation(summary = "我的本周会议场次（周一至周日）", description = "按会议开始日落在本周且本人为预约人统计，已取消不计入")
+    public CommonResult<MeetingBookingWeekCountRespVO> getMyWeekMeetingCounts() {
+        return success(meetingBookingService.getMyWeekMeetingCounts(getLoginUserId()));
     }
 
     @GetMapping("/my-page")

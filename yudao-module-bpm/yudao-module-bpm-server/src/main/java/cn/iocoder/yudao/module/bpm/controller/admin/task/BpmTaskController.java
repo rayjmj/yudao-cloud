@@ -60,6 +60,22 @@ public class BpmTaskController {
     @Resource
     private DeptApi deptApi;
 
+    @GetMapping("/workbench-todo-finished-trend")
+    @Operation(summary = "工作台：近 N 天每日已办任务数", description = "按任务完成时间落在当天统计，不含发起人自动节点")
+    @PreAuthorize("@ss.hasPermission('bpm:task:query')")
+    public CommonResult<List<BpmTaskWorkbenchChartPointRespVO>> getWorkbenchTodoFinishedTrend(
+            @RequestParam(value = "days", required = false) Integer days) {
+        int d = days != null && days >= 1 && days <= 31 ? days : 7;
+        return success(taskService.getWorkbenchTodoFinishedTrend(getLoginUserId(), d));
+    }
+
+    @GetMapping("/workbench-todo-mix")
+    @Operation(summary = "工作台：待办按流程分布")
+    @PreAuthorize("@ss.hasPermission('bpm:task:query')")
+    public CommonResult<List<BpmTaskWorkbenchTodoMixItemRespVO>> getWorkbenchTodoMix() {
+        return success(taskService.getWorkbenchTodoMix(getLoginUserId()));
+    }
+
     @GetMapping("todo-page")
     @Operation(summary = "获取 Todo 待办任务分页")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")

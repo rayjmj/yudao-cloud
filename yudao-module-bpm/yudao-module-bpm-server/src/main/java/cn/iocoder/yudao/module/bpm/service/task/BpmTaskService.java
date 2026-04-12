@@ -64,6 +64,21 @@ public interface BpmTaskService {
     PageResult<HistoricTaskInstance> getTaskPage(Long userId, BpmTaskPageReqVO pageReqVO);
 
     /**
+     * 工作台：近 N 天每日已办任务数（按任务完成时间落在当天统计，不含发起人自动节点）
+     *
+     * @param userId 用户编号
+     * @param days   天数，建议 7
+     */
+    List<BpmTaskWorkbenchChartPointRespVO> getWorkbenchTodoFinishedTrend(Long userId, int days);
+
+    /**
+     * 工作台：当前待办按流程定义名称聚合
+     *
+     * @param userId 用户编号
+     */
+    List<BpmTaskWorkbenchTodoMixItemRespVO> getWorkbenchTodoMix(Long userId);
+
+    /**
      * 获得流程任务 Map
      *
      * @param processInstanceIds 流程实例的编号数组
