@@ -277,4 +277,23 @@ public interface ErrorCodeConstants {
 
     // ========== 员工异动 1-002-060-000 ==========
     ErrorCode HR_EMPLOYEE_TRANSFER_NOT_EXISTS = new ErrorCode(1_002_060_000, "员工异动记录不存在");
+
+    // ========== HR 简历库 1-002-061-000 ==========
+    ErrorCode HR_RESUME_NOT_EXISTS = new ErrorCode(1_002_061_000, "简历不存在");
+    ErrorCode HR_RESUME_PHONE_DUPLICATE = new ErrorCode(1_002_061_001, "该手机号已存在简历记录");
+    ErrorCode HR_RESUME_STATUS_FLOW_INVALID = new ErrorCode(1_002_061_002, "简历状态流转不合法");
+
+    // ========== HR 简历标签 1-002-062-000 ==========
+    ErrorCode HR_TAG_NOT_EXISTS = new ErrorCode(1_002_062_000, "简历标签不存在");
+
+    // ========== HR 人才库分组 1-002-063-000 ==========
+    ErrorCode HR_TALENT_POOL_NOT_EXISTS = new ErrorCode(1_002_063_000, "人才库分组不存在");
+    ErrorCode HR_TALENT_POOL_HAS_CHILDREN = new ErrorCode(1_002_063_001, "存在子分组，无法删除");
+
+    // ========== HR 面试记录 1-002-064-000 ==========
+    ErrorCode HR_INTERVIEW_RECORD_NOT_EXISTS = new ErrorCode(1_002_064_000, "面试记录不存在");
+
+    // ========== HR 入职审批 1-002-065-000 ==========
+    ErrorCode HR_ONBOARDING_NOT_EXISTS = new ErrorCode(1_002_065_000, "入职审批不存在");
+    ErrorCode HR_ONBOARDING_STATUS_INVALID = new ErrorCode(1_002_065_001, "入职审批状态不合法，无法操作");
 }
