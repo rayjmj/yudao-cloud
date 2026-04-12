@@ -2808,7 +2808,7 @@ VALUES ('人事管理', '', 1, 10, (SELECT t.id FROM (SELECT id FROM system_menu
 SET @hrMenuId = LAST_INSERT_ID();
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('员工档案', '', 2, 1, @hrMenuId, 'employee', 'ep:user-filled', 'system/hr/employee/index', 'SystemHrEmployee', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('员工档案', '', 2, 1, @hrMenuId, 'employee', 'ep:user-filled', 'hr/employee/index', 'HrEmployee', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @empMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('员工档案查询', 'system:hr-employee:query', 3, 1, @empMenuId, '', '', '', ''),
@@ -2817,7 +2817,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 ('员工档案删除', 'system:hr-employee:delete', 3, 4, @empMenuId, '', '', '', '');
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('绩效方案', '', 2, 2, @hrMenuId, 'performance-scheme', 'ep:data-analysis', 'system/hr/performanceScheme/index', 'SystemHrPerformanceScheme', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('绩效方案', '', 2, 2, @hrMenuId, 'performance-scheme', 'ep:data-analysis', 'hr/performanceScheme/index', 'HrPerformanceScheme', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @schemeMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('绩效方案查询', 'system:hr-performance:query', 3, 1, @schemeMenuId, '', '', '', ''),
@@ -2826,7 +2826,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 ('绩效方案删除', 'system:hr-performance:delete', 3, 4, @schemeMenuId, '', '', '', '');
 
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('绩效评分', '', 2, 3, @hrMenuId, 'performance-score', 'ep:reading', 'system/hr/performanceScore/index', 'SystemHrPerformanceScore', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('绩效评分', '', 2, 3, @hrMenuId, 'performance-score', 'ep:reading', 'hr/performanceScore/index', 'HrPerformanceScore', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @scoreMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('绩效评分查询', 'system:hr-performance:query', 3, 1, @scoreMenuId, '', '', '', ''),
@@ -2836,7 +2836,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- 薪酬管理 菜单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('薪酬管理', '', 2, 4, @hrMenuId, 'salary', 'ep:money', 'system/hr/salary/index', 'SystemHrSalary', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('薪酬管理', '', 2, 4, @hrMenuId, 'salary', 'ep:money', 'hr/salary/index', 'HrSalary', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @salaryMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('薪酬管理查询', 'system:hr-salary:query', 3, 1, @salaryMenuId, '', '', '', ''),
@@ -2846,7 +2846,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- 招聘管理 菜单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('招聘管理', '', 2, 5, @hrMenuId, 'recruitment', 'ep:postcard', 'system/hr/recruitment/index', 'SystemHrRecruitment', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('招聘管理', '', 2, 5, @hrMenuId, 'recruitment', 'ep:postcard', 'hr/recruitment/index', 'HrRecruitment', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @recruitMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('招聘管理查询', 'system:hr-recruitment:query', 3, 1, @recruitMenuId, '', '', '', ''),
@@ -2856,7 +2856,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- 培训管理 菜单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('培训管理', '', 2, 6, @hrMenuId, 'training', 'ep:notebook', 'system/hr/training/index', 'SystemHrTraining', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('培训管理', '', 2, 6, @hrMenuId, 'training', 'ep:notebook', 'hr/training/index', 'HrTraining', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @trainingMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('培训管理查询', 'system:hr-training:query', 3, 1, @trainingMenuId, '', '', '', ''),
@@ -2866,7 +2866,7 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- 员工异动 菜单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
-('员工异动', '', 2, 7, @hrMenuId, 'employee-transfer', 'ep:switch', 'system/hr/employeeTransfer/index', 'SystemHrEmployeeTransfer', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+('员工异动', '', 2, 7, @hrMenuId, 'employee-transfer', 'ep:switch', 'hr/employeeTransfer/index', 'HrEmployeeTransfer', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 SET @transferMenuId = LAST_INSERT_ID();
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name) VALUES
 ('员工异动查询', 'system:hr-employee-transfer:query', 3, 1, @transferMenuId, '', '', '', ''),
