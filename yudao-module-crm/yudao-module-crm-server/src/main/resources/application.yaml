@@ -106,6 +106,10 @@ yudao:
   info:
     version: 1.0.0
     base-package: cn.iocoder.yudao.module.crm
+  crm:
+    finance-receipt:
+      # CRM 回款审批通过后，是否自动将 ERP 收款单审核通过（避免双审）
+      auto-approve: false
   web:
     admin-ui:
       url: http://dashboard.yudao.iocoder.cn # Admin 管理后台 UI 的地址

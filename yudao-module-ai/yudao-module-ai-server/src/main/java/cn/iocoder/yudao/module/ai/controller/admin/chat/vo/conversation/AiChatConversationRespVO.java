@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - AI 聊天对话 Response VO")
 @Data
@@ -29,6 +30,9 @@ public class AiChatConversationRespVO implements VO {
     @Schema(description = "角色编号", example = "1")
     @Trans(type = TransType.SIMPLE, target = AiChatRoleDO.class, fields = {"name", "avatar"}, refs = {"roleName", "roleAvatar"})
     private Long roleId;
+
+    @Schema(description = "关联的知识库编号列表", example = "[1, 2]")
+    private List<Long> knowledgeIds;
 
     @Schema(description = "模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @Trans(type = TransType.SIMPLE, target = AiModelDO.class, fields = "name", ref = "modelName")

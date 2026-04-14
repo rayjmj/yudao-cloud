@@ -59,6 +59,11 @@ public class YudaoAiProperties {
      */
     private WebSearch webSearch;
 
+    /**
+     * OCR 票据识别
+     */
+    private Ocr ocr;
+
     @Data
     public static class Gemini {
 
@@ -166,6 +171,41 @@ public class YudaoAiProperties {
         private boolean enable;
 
         private String apiKey;
+
+    }
+
+    @Data
+    public static class Ocr {
+
+        /**
+         * OCR 服务提供方：aliyun=阿里云专业OCR, llm=LLM方案（默认）
+         */
+        private String provider = "llm";
+
+        /**
+         * 阿里云 OCR 配置
+         */
+        private Aliyun aliyun;
+
+        @Data
+        public static class Aliyun {
+
+            /**
+             * AccessKey ID
+             */
+            private String accessKeyId;
+
+            /**
+             * AccessKey Secret
+             */
+            private String accessKeySecret;
+
+            /**
+             * API Endpoint
+             */
+            private String endpoint = "ocr-api.cn-hangzhou.aliyuncs.com";
+
+        }
 
     }
 

@@ -114,4 +114,7 @@ public interface ErrorCodeConstants {
     ErrorCode ATTENDANCE_MACHINE_SN_DUPLICATE = new ErrorCode(1_009_021_001, "考勤机序列号已存在");
     ErrorCode ATTENDANCE_MACHINE_AUTH_FAIL = new ErrorCode(1_009_021_002, "考勤机认证失败，密钥不正确");
 
+    // ========== AI 审批辅助 1-009-030-000 ==========
+    ErrorCode AI_ANALYSIS_STREAM_ERROR = new ErrorCode(1_009_030_000, "AI 审批分析异常");
+
 }

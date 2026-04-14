@@ -65,4 +65,10 @@ public interface ErrorCodeConstants {
     ErrorCode WORKFLOW_NOT_EXISTS = new ErrorCode(1_040_011_000, "工作流不存在");
     ErrorCode WORKFLOW_CODE_EXISTS = new ErrorCode(1_040_011_001, "工作流标识已存在");
 
+    // ========== AI OCR 票据识别 1-040-012-000 ==========
+    ErrorCode OCR_PARSE_FAIL = new ErrorCode(1_040_012_000, "OCR 识别失败");
+    ErrorCode OCR_FILE_EMPTY = new ErrorCode(1_040_012_001, "OCR 文件内容为空");
+    ErrorCode OCR_FILE_TOO_LARGE = new ErrorCode(1_040_012_002, "OCR 文件大小超出限制");
+    ErrorCode OCR_LLM_CALL_FAIL = new ErrorCode(1_040_012_003, "OCR AI 模型调用失败");
+
 }

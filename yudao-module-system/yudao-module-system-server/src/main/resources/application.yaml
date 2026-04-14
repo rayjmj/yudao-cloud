@@ -151,6 +151,10 @@ yudao:
   info:
     version: 1.0.0
     base-package: cn.iocoder.yudao.module.system
+  hr:
+    finance:
+      # 薪酬发放审批通过后自动生成 ERP 凭证时的借方科目（erp_chart_of_account.id）；不配置则不生成
+      payroll-debit-account-id:
   web:
     admin-ui:
       url: http://dashboard.yudao.iocoder.cn # Admin 管理后台 UI 的地址

@@ -276,6 +276,13 @@
                 </exclusion>
             </exclusions>
         </dependency>
+
+        <!-- 阿里云 OCR SDK -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>alibabacloud-ocr_api20210707</artifactId>
+            <version>3.0.4</version>
+        </dependency>
     </dependencies>
 
     <build>

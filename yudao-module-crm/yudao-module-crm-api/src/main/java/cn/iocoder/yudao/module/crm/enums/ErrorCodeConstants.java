@@ -175,4 +175,9 @@ public interface ErrorCodeConstants {
     // ========== 返利核算 1-020-424-000 ==========
     ErrorCode REBATE_RECORD_NOT_EXISTS = new ErrorCode(1_020_424_000, "返利核算不存在");
 
+    // ========== 合同 AI 审查 1-020-500-000 ==========
+    ErrorCode CONTRACT_AI_REVIEW_NOT_EXISTS = new ErrorCode(1_020_500_000, "合同 AI 审查记录不存在");
+    ErrorCode CONTRACT_AI_REVIEW_STREAM_ERROR = new ErrorCode(1_020_500_001, "合同 AI 审查异常");
+    ErrorCode CONTRACT_AI_REVIEW_FILE_EMPTY = new ErrorCode(1_020_500_002, "合同文件内容为空");
+
 }

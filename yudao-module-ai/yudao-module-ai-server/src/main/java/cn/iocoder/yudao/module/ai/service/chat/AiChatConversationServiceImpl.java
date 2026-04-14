@@ -24,7 +24,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -62,8 +61,9 @@ public class AiChatConversationServiceImpl implements AiChatConversationService 
         validateChatModel(model);
 
         // 1.3 校验知识库
-        if (Objects.nonNull(createReqVO.getKnowledgeId())) {
-            knowledgeService.validateKnowledgeExists(createReqVO.getKnowledgeId());
+        if (CollUtil.isNotEmpty(createReqVO.getKnowledgeIds())) {
+            createReqVO.getKnowledgeIds().forEach(kbId ->
+                    knowledgeService.validateKnowledgeExists(kbId));
         }
 
         // 2. 创建 AiChatConversationDO 聊天对话
@@ -74,6 +74,13 @@ public class AiChatConversationServiceImpl implements AiChatConversationService 
             conversation.setTitle(role.getName()).setRoleId(role.getId()).setSystemMessage(role.getSystemMessage());
         } else {
             conversation.setTitle(AiChatConversationDO.TITLE_DEFAULT);
+        }
+        // 写入知识库关联 + 自定义系统消息（知识库问答场景）
+        if (CollUtil.isNotEmpty(createReqVO.getKnowledgeIds())) {
+            conversation.setKnowledgeIds(createReqVO.getKnowledgeIds());
+        }
+        if (createReqVO.getSystemMessage() != null && conversation.getSystemMessage() == null) {
+            conversation.setSystemMessage(createReqVO.getSystemMessage());
         }
         chatConversationMapper.insert(conversation);
         return conversation.getId();
@@ -93,8 +100,9 @@ public class AiChatConversationServiceImpl implements AiChatConversationService 
         }
 
         // 1.3 校验知识库是否存在
-        if (updateReqVO.getKnowledgeId() != null) {
-            knowledgeService.validateKnowledgeExists(updateReqVO.getKnowledgeId());
+        if (CollUtil.isNotEmpty(updateReqVO.getKnowledgeIds())) {
+            updateReqVO.getKnowledgeIds().forEach(kbId ->
+                    knowledgeService.validateKnowledgeExists(kbId));
         }
 
         // 2. 更新对话信息

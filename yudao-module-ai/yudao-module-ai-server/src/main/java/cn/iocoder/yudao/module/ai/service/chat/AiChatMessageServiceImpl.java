@@ -298,18 +298,33 @@ public class AiChatMessageServiceImpl implements AiChatMessageService {
 
     private List<AiKnowledgeSegmentSearchRespBO> recallKnowledgeSegment(String content,
             AiChatConversationDO conversation) {
-        // 1. 查询聊天角色
-        if (conversation == null || conversation.getRoleId() == null) {
-            return Collections.emptyList();
-        }
-        AiChatRoleDO role = chatRoleService.getChatRole(conversation.getRoleId());
-        if (role == null || CollUtil.isEmpty(role.getKnowledgeIds())) {
+        if (conversation == null) {
             return Collections.emptyList();
         }
 
-        // 2. 遍历召回
+        // 收集 knowledgeIds：来源 1 — 对话直接绑定的知识库（知识库问答页面场景）
+        List<Long> knowledgeIds = new ArrayList<>();
+        if (CollUtil.isNotEmpty(conversation.getKnowledgeIds())) {
+            knowledgeIds.addAll(conversation.getKnowledgeIds());
+        }
+
+        // 来源 2 — 角色绑定的知识库（AI 对话 + 角色场景，保持兼容）
+        if (conversation.getRoleId() != null) {
+            AiChatRoleDO role = chatRoleService.getChatRole(conversation.getRoleId());
+            if (role != null && CollUtil.isNotEmpty(role.getKnowledgeIds())) {
+                knowledgeIds.addAll(role.getKnowledgeIds());
+            }
+        }
+
+        // 去重
+        knowledgeIds = knowledgeIds.stream().distinct().collect(Collectors.toList());
+        if (knowledgeIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 遍历召回
         List<AiKnowledgeSegmentSearchRespBO> knowledgeSegments = new ArrayList<>();
-        for (Long knowledgeId : role.getKnowledgeIds()) {
+        for (Long knowledgeId : knowledgeIds) {
             knowledgeSegments.addAll(knowledgeSegmentService.searchKnowledgeSegment(new AiKnowledgeSegmentSearchReqBO()
                     .setKnowledgeId(knowledgeId).setContent(content)));
         }

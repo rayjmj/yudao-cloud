@@ -43,6 +43,12 @@
             <artifactId>yudao-module-erp-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- AI 模块（用于 AI 审批辅助，yudao-server 已包含） -->
+        <dependency>
+            <groupId>cn.iocoder.cloud</groupId>
+            <artifactId>yudao-module-ai-server</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- 业务组件 -->
         <dependency>

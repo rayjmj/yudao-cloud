@@ -137,3 +137,10 @@ yudao:
     mock-enable: true
   access-log: # 访问日志的配置项
     enable: false
+  ai:
+    ocr:
+      provider: llm # aliyun=阿里云专业OCR, llm=LLM方案（默认）
+      aliyun:
+        access-key-id: ${ALIYUN_OCR_AK:}
+        access-key-secret: ${ALIYUN_OCR_SK:}
+        endpoint: ocr-api.cn-hangzhou.aliyuncs.com
