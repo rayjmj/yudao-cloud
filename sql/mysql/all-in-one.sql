@@ -1855,19 +1855,42 @@ CREATE TABLE `erp_quality_inspection_item` (
 -- 菜单SQL
 -- 价格管理
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
-VALUES ('价格管理', '', 1, 10, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '销售管理' LIMIT 1) t), 'product-price', 'ep:money', 'erp/sale/productPrice/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+VALUES ('价格管理', '', 2, 10, (SELECT t.id FROM (SELECT id FROM system_menu WHERE name = '销售管理' LIMIT 1) t), 'product-price', 'ep:money', 'erp/sale/productPrice/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @priceMenuId = LAST_INSERT_ID();
 
--- 质检模板
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
+('价格管理查询', 'erp:product-price:query',  3, 1, @priceMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('价格管理创建', 'erp:product-price:create', 3, 2, @priceMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('价格管理更新', 'erp:product-price:update', 3, 3, @priceMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('价格管理删除', 'erp:product-price:delete', 3, 4, @priceMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+
+-- 质检管理
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
 VALUES ('质检管理', '', 1, 0, (SELECT t.id FROM (SELECT id FROM system_menu WHERE path = '/erp' AND parent_id = 0 AND deleted = b'0' LIMIT 1) t), 'quality', 'ep:finished', NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 
 SET @qualityMenuId = LAST_INSERT_ID();
 
+-- 检验模板
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
 VALUES ('检验模板', '', 2, 1, @qualityMenuId, 'quality-template', 'ep:document', 'erp/quality/template/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @templateMenuId = LAST_INSERT_ID();
 
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
+('检验模板查询', 'erp:quality-template:query',  3, 1, @templateMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('检验模板创建', 'erp:quality-template:create', 3, 2, @templateMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('检验模板更新', 'erp:quality-template:update', 3, 3, @templateMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('检验模板删除', 'erp:quality-template:delete', 3, 4, @templateMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+
+-- 质检单
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
 VALUES ('质检单', '', 2, 2, @qualityMenuId, 'quality-inspection', 'ep:list', 'erp/quality/inspection/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @inspectionMenuId = LAST_INSERT_ID();
+
+INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES
+('质检单查询', 'erp:quality-inspection:query',  3, 1, @inspectionMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('质检单创建', 'erp:quality-inspection:create', 3, 2, @inspectionMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('质检单更新', 'erp:quality-inspection:update', 3, 3, @inspectionMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('质检单删除', 'erp:quality-inspection:delete', 3, 4, @inspectionMenuId, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 
 -- 电子签章
 INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, component, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
@@ -3717,7 +3740,9 @@ WHERE m.deleted = b'0'
   AND m.id IN (
     @batchMenuId, @locationMenuId,
     @invoiceMenuId, @invoiceListMenuId, @invoiceApplyMenuId,
-    @qualityMenuId, @signMenuId,
+    @priceMenuId,
+    @qualityMenuId, @templateMenuId, @inspectionMenuId,
+    @signMenuId,
     @productionMenuId, @bomMenuId, @workOrderMenuId, @pickingMenuId,
     @dcMenuId
   );
@@ -3731,7 +3756,9 @@ WHERE m.deleted = b'0'
   AND m.parent_id IN (
     @batchMenuId, @locationMenuId,
     @invoiceListMenuId, @invoiceApplyMenuId,
-    @qualityMenuId, @signMenuId,
+    @priceMenuId,
+    @templateMenuId, @inspectionMenuId,
+    @signMenuId,
     @bomMenuId, @workOrderMenuId, @pickingMenuId,
     @dcMenuId
   );
