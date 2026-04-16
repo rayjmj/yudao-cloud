@@ -126,9 +126,9 @@ logging:
     cn.iocoder.yudao.module.bpm.dal.mysql: debug
     org.springframework.context.support.PostProcessorRegistrationDelegate: ERROR # TODO Itabashi：先禁用，Spring Boot 3.X 存在部分错误的 WARN 提示
 
---- #################### 板桥相关配置 ####################
+--- #################### 云效相关配置 ####################
 
-# 板桥配置项，设置当前项目所有自定义的配置
+# 云效配置项，设置当前项目所有自定义的配置
 yudao:
   env: # 多环境的配置项
     tag: ${HOSTNAME}

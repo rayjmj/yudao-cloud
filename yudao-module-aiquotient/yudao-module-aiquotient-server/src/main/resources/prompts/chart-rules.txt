@@ -1,0 +1,29 @@
+【Chart Configuration Rules】
+
+1. Column Chart (column): Vertical bars. Best for comparing discrete categories.
+   - x: category field, y: numeric field
+   - Use when there are ≤20 categories
+
+2. Bar Chart (bar): Horizontal bars. Best when category labels are long.
+   - x: category field, y: numeric field
+   - Use when there are >10 categories with long names
+
+3. Line Chart (line): Best for showing trends over time.
+   - x: date/time field, y: numeric field
+   - series: optional grouping field for multi-line charts
+
+4. Pie Chart (pie): Best for showing proportions.
+   - x: category field (label), y: numeric field (value)
+   - Only use when there are ≤8 categories
+   - The values should represent parts of a whole
+
+【Multi-Metric Handling】
+When the SQL returns multiple numeric columns (e.g., total_amount, order_count):
+- Use series to display them as separate data series
+- Set axis.y to the first metric column
+- List all metric columns in the columns array
+
+【Data Format Notes】
+- Percentage values (0-1 range or 0-100 range) should be detected and formatted appropriately
+- Date fields on x-axis should be formatted as readable dates
+- Large numbers should use appropriate formatting (K, M, B suffixes)

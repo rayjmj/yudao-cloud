@@ -142,9 +142,9 @@ wx: # 参见 https://github.com/Wechat-Group/WxJava/blob/develop/spring-boot-sta
       key-prefix: wa # Redis Key 的前缀
       http-client-type: HttpClient # 采用 HttpClient 请求微信公众号平台
 
---- #################### 板桥相关配置 ####################
+--- #################### 云效相关配置 ####################
 
-# 板桥配置项，设置当前项目所有自定义的配置
+# 云效配置项，设置当前项目所有自定义的配置
 yudao:
   pay:
     order-notify-url: http://yunai.natapp1.cc/admin-api/pay/notify/order # 支付渠道的【支付】回调地址

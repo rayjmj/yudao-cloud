@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class BpmFormPageReqVO extends PageParam {
 
-    @Schema(description = "表单名称", example = "板桥")
+    @Schema(description = "表单名称", example = "云效")
     private String name;
 
 }

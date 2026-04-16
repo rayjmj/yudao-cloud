@@ -299,6 +299,9 @@
                         <goals>
                             <goal>repackage</goal> <!-- 将引入的 jar 打入其中 -->
                         </goals>
+                        <configuration>
+                            <classifier>exec</classifier> <!-- 保留原始 jar，供其他模块依赖 -->
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>cn.iocoder.cloud</groupId>
+        <artifactId>yudao</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <modules>
+        <module>yudao-module-aiquotient-api</module>
+        <module>yudao-module-aiquotient-server</module>
+    </modules>
+    <packaging>pom</packaging>
+    <artifactId>yudao-module-aiquotient</artifactId>
+
+    <name>${project.artifactId}</name>
+    <description>
+        aiquotient 智能问数模块，基于大模型和 RAG 的 NL2SQL 系统。
+        用户通过自然语言提问，自动生成 SQL、执行查询、返回数据和可视化图表。
+    </description>
+
+</project>

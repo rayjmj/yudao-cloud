@@ -146,7 +146,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
             // noinspection EnhancedSwitchMigration
             switch (platform) {
                 case TONG_YI:
-                    return buildTongYiChatModel(apiKey);
+                    return buildTongYiChatModel(apiKey, url);
                 case YI_YAN:
                     return buildYiYanChatModel(apiKey);
                 case DEEP_SEEK:
@@ -343,8 +343,12 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 可参考 {@link DashScopeChatAutoConfiguration} 的 dashscopeChatModel 方法
      */
-    private static DashScopeChatModel buildTongYiChatModel(String key) {
-        DashScopeApi dashScopeApi = DashScopeApi.builder().apiKey(key).build();
+    private static DashScopeChatModel buildTongYiChatModel(String key, String url) {
+        DashScopeApi.Builder apiBuilder = DashScopeApi.builder().apiKey(key);
+        if (StrUtil.isNotEmpty(url)) {
+            apiBuilder.baseUrl(url);
+        }
+        DashScopeApi dashScopeApi = apiBuilder.build();
         DashScopeChatOptions options = DashScopeChatOptions.builder().withModel(DashScopeApi.DEFAULT_CHAT_MODEL)
                 .withTemperature(0.7).build();
         return DashScopeChatModel.builder()

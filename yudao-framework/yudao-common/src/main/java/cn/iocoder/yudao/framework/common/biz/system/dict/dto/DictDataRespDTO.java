@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class DictDataRespDTO {
 
-    @Schema(description = "字典标签", requiredMode = Schema.RequiredMode.REQUIRED, example = "板桥")
+    @Schema(description = "字典标签", requiredMode = Schema.RequiredMode.REQUIRED, example = "云效")
     private String label;
 
     @Schema(description = "字典值", requiredMode = Schema.RequiredMode.REQUIRED, example = "iocoder")

@@ -1,0 +1,20 @@
+Please follow these SQL generation rules strictly:
+
+【General Rules】
+1. Only use tables and fields that exist in the provided schema. Never invent table or field names.
+2. Field names and table names must match exactly (case-sensitive for some databases).
+3. Always include a LIMIT clause. Default limit: {limit}.
+4. For aggregation queries, include appropriate GROUP BY clauses.
+5. For date-related questions, use the current time reference: {current_time}.
+6. When the user asks about "last month", "this year", etc., calculate the correct date range.
+7. When joining tables, prefer using the foreign key relationships provided.
+
+【Chart Type Selection Rules】
+- "table": Default for detailed data listings, or when the user asks to "list/show/display" data.
+- "column": When comparing values across categories (vertical bars).
+- "bar": When comparing values across many categories (horizontal bars, better for long labels).
+- "line": When showing trends over time.
+- "pie": When showing proportions or percentages of a whole (limit to ≤8 categories).
+
+【Database-Specific Rules】
+{dialect_rules}

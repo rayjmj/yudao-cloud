@@ -4,7 +4,7 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 板桥 AI 配置类
+ * 云效 AI 配置类
  *
  * @author fansili
  * @since 1.0

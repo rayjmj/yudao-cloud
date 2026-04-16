@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class BpmProcessInstanceCopyPageReqVO extends PageParam {
 
-    @Schema(description = "流程名称", example = "板桥")
+    @Schema(description = "流程名称", example = "云效")
     private String processInstanceName;
 
     @Schema(description = "创建时间")

@@ -29,6 +29,7 @@ import org.springframework.ai.tokenizer.TokenCountEstimator;
 import org.springframework.ai.transformer.splitter.TextSplitter;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -227,6 +228,9 @@ public class AiKnowledgeSegmentServiceImpl implements AiKnowledgeSegmentService 
 
         // 2. 检索
         List<Document> documents = searchDocument(knowledge, reqBO);
+        if (CollUtil.isEmpty(documents)) {
+            return ListUtil.empty();
+        }
 
         // 3.1 段落召回
         List<AiKnowledgeSegmentDO> segments = segmentMapper
@@ -268,10 +272,25 @@ public class AiKnowledgeSegmentServiceImpl implements AiKnowledgeSegmentService 
         double searchSimilarityThreshold = rerankModel != null ? SIMILARITY_THRESHOLD_ACCEPT_ALL : similarityThreshold;
         SearchRequest.Builder searchRequestBuilder = SearchRequest.builder()
                 .query(reqBO.getContent())
-                .topK(searchTopK).similarityThreshold(searchSimilarityThreshold)
-                .filterExpression(new FilterExpressionBuilder()
-                        .eq(VECTOR_STORE_METADATA_KNOWLEDGE_ID, reqBO.getKnowledgeId().toString()).build());
+                .topK(searchTopK).similarityThreshold(searchSimilarityThreshold);
+
+        // SimpleVectorStore 不支持 filterExpression，需跳过过滤条件后在内存中过滤
+        boolean supportsFilter = !(vectorStore instanceof SimpleVectorStore);
+        if (supportsFilter) {
+            searchRequestBuilder.filterExpression(new FilterExpressionBuilder()
+                    .eq(VECTOR_STORE_METADATA_KNOWLEDGE_ID, reqBO.getKnowledgeId().toString()).build());
+        }
+
         List<Document> documents = vectorStore.similaritySearch(searchRequestBuilder.build());
+
+        // SimpleVectorStore 降级：在内存中按 knowledgeId 过滤
+        if (!supportsFilter && CollUtil.isNotEmpty(documents)) {
+            String expectedKnowledgeId = reqBO.getKnowledgeId().toString();
+            documents = documents.stream()
+                    .filter(doc -> expectedKnowledgeId.equals(
+                            doc.getMetadata().get(VECTOR_STORE_METADATA_KNOWLEDGE_ID)))
+                    .collect(java.util.stream.Collectors.toList());
+        }
         if (CollUtil.isEmpty(documents)) {
             return documents;
         }

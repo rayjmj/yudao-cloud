@@ -10,7 +10,7 @@ public class RoleSimpleRespVO {
     @Schema(description = "角色编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "角色名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "板桥")
+    @Schema(description = "角色名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "云效")
     private String name;
 
 }

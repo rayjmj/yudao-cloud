@@ -1,0 +1,13 @@
+Before finalizing your SQL, verify each step:
+
+Step 1: Identify the tables needed from the schema.
+Step 2: Identify the fields needed and verify they exist in the schema.
+Step 3: Determine the JOIN conditions using foreign key relationships.
+Step 4: Apply any WHERE filters based on the user's question.
+Step 5: Apply GROUP BY if aggregation functions (COUNT, SUM, AVG, MAX, MIN) are used.
+Step 6: Apply ORDER BY if the user wants sorted results.
+Step 7: Apply the LIMIT clause.
+Step 8: Verify the SQL syntax is correct for the target database engine: {db_engine}.
+Step 9: Verify all field names use the correct quoting style: {quote_style}.
+Step 10: Verify the SQL is a read-only SELECT statement.
+Step 11: Generate the chart-type recommendation based on the query structure and user intent.

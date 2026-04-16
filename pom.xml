@@ -25,11 +25,12 @@
         <module>yudao-module-crm</module>
         <module>yudao-module-erp</module>
         <module>yudao-module-ai</module>
+        <module>yudao-module-aiquotient</module>
 <!--        <module>yudao-module-iot</module>-->
     </modules>
 
     <name>${project.artifactId}</name>
-    <description>板桥项目基础脚手架</description>
+    <description>云效项目基础脚手架</description>
     <url>https://github.com/YunaiV/ruoyi-vue-pro</url>
 
     <properties>

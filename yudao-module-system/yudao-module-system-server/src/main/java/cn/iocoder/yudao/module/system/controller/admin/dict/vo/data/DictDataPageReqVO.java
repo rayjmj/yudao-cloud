@@ -13,7 +13,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class DictDataPageReqVO extends PageParam {
 
-    @Schema(description = "字典标签", example = "板桥")
+    @Schema(description = "字典标签", example = "云效")
     @Size(max = 100, message = "字典标签长度不能超过100个字符")
     private String label;
 

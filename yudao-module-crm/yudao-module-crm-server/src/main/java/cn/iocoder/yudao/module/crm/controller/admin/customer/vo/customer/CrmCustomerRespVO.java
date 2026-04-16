@@ -120,7 +120,7 @@ public class CrmCustomerRespVO {
     @Schema(description = "创建人", example = "1024")
     @ExcelProperty("创建人")
     private String creator;
-    @Schema(description = "创建人名字", example = "板桥源码")
+    @Schema(description = "创建人名字", example = "云效源码")
     @ExcelProperty("创建人名字")
     private String creatorName;
 

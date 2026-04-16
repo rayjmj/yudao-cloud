@@ -42,7 +42,7 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * 板桥 AI 自动配置
+ * 云效 AI 自动配置
  *
  * @author fansili
  */

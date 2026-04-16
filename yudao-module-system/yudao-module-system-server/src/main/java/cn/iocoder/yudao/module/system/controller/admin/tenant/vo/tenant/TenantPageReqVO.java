@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @ToString(callSuper = true)
 public class TenantPageReqVO extends PageParam {
 
-    @Schema(description = "租户名", example = "板桥")
+    @Schema(description = "租户名", example = "云效")
     private String name;
 
     @Schema(description = "联系人", example = "Itabashi")

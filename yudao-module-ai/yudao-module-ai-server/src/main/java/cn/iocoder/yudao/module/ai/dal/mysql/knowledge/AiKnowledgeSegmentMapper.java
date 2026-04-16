@@ -31,6 +31,9 @@ public interface AiKnowledgeSegmentMapper extends BaseMapperX<AiKnowledgeSegment
     }
 
     default List<AiKnowledgeSegmentDO> selectListByVectorIds(List<String> vectorIds) {
+        if (vectorIds == null || vectorIds.isEmpty()) {
+            return List.of();
+        }
         return selectList(new LambdaQueryWrapperX<AiKnowledgeSegmentDO>()
                 .in(AiKnowledgeSegmentDO::getVectorId, vectorIds)
                 .orderByDesc(AiKnowledgeSegmentDO::getId));

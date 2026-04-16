@@ -80,12 +80,12 @@ VALUES
     ('合同 AI 审查', 'crm:contract-ai:query', 3, 1, @crm_ai_review_menu_id, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
     ('合同 AI 审查创建', 'crm:contract-ai:create', 3, 2, @crm_ai_review_menu_id, '', '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 
--- 2. 新增 "AI 知识问答" 菜单（放在 "AI 应用" 目录下，sort=3 排在 AI 对话之后）
+-- 2. 新增 "AI 知识库" 菜单（放在 "AI 应用" 目录下，sort=3 排在 AI 对话之后）
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
     `path`, `icon`, `component`, `component_name`,
     `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
     `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5042, 'AI 知识问答', '', 2, 3, 2758,
+VALUES (5042, 'AI 知识库', '', 2, 3, 2758,
     'knowledge-qa', 'ep:chat-dot-square', 'ai/knowledgeQa/index', 'AiKnowledgeQa',
     0, b'1', b'1', b'1', 'sys.menu.aiKnowledgeQa',
     '1', NOW(), '1', NOW(), b'0');
