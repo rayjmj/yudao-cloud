@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourcePageReqVO;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourceSaveReqVO;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourceTestReqVO;
+import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqTableCheckedUpdateReqVO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqDatasourceDO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqFieldDO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqTableDO;
@@ -23,6 +24,7 @@ import org.springframework.validation.annotation.Validated;
 import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -194,7 +196,9 @@ public class AqDatasourceServiceImpl implements AqDatasourceService {
                         .tableName(tableMeta.getTableName())
                         .tableComment(tableMeta.getTableComment())
                         .customComment(existingTable != null ? existingTable.getCustomComment() : null)
-                        .checked(existingTable != null ? existingTable.getChecked() : true)
+                        .checked(existingTable != null
+                                ? existingTable.getChecked()
+                                : !isNonBusinessTable(tableMeta.getTableName()))
                         .build();
                 tableMapper.insert(tableDO);
 
@@ -231,6 +235,68 @@ public class AqDatasourceServiceImpl implements AqDatasourceService {
         } finally {
             jdbcConnector.releaseConnection(conn);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateTableChecked(AqTableCheckedUpdateReqVO reqVO) {
+        // 校验数据源存在
+        validateDatasourceExists(reqVO.getDatasourceId());
+        // 批量更新
+        for (AqTableCheckedUpdateReqVO.TableCheckedItem item : reqVO.getTables()) {
+            AqTableDO updateObj = new AqTableDO();
+            updateObj.setId(item.getId());
+            updateObj.setChecked(item.getChecked());
+            tableMapper.updateById(updateObj);
+        }
+    }
+
+    // ========== 非业务表自动识别 ==========
+
+    /**
+     * yudao 框架常见的非业务表前缀
+     * 这些表通常是系统管理、基础设施、工作流等框架功能表，不会被业务查询用到
+     */
+    private static final Set<String> NON_BUSINESS_PREFIXES = Set.of(
+            "system_",       // 系统管理（用户、角色、菜单、字典等）
+            "infra_",        // 基础设施（配置、文件、日志、定时任务等）
+            "bpm_",          // 工作流
+            "pay_",          // 支付
+            "mp_",           // 微信公众号
+            "qrtz_",         // Quartz 定时任务
+            "QRTZ_",         // Quartz 大写形式
+            "spring_session" // Spring Session
+    );
+
+    /**
+     * 完全匹配的非业务表名
+     */
+    private static final Set<String> NON_BUSINESS_TABLES = Set.of(
+            "dual",
+            "flyway_schema_history",
+            "schema_version",
+            "DATABASECHANGELOG",
+            "DATABASECHANGELOGLOCK"
+    );
+
+    /**
+     * 判断是否为非业务表（框架/系统表）
+     * 首次同步时，非业务表自动设置 checked=false，不纳入 AI Schema
+     *
+     * @param tableName 表名
+     * @return true=非业务表，应设为 checked=false
+     */
+    private boolean isNonBusinessTable(String tableName) {
+        if (tableName == null) return false;
+        String lower = tableName.toLowerCase();
+        // 前缀匹配
+        for (String prefix : NON_BUSINESS_PREFIXES) {
+            if (lower.startsWith(prefix.toLowerCase())) {
+                return true;
+            }
+        }
+        // 完全匹配
+        return NON_BUSINESS_TABLES.contains(tableName);
     }
 
 }

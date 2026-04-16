@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourcePageReqVO;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourceSaveReqVO;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatasourceTestReqVO;
+import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqTableCheckedUpdateReqVO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqDatasourceDO;
 import jakarta.validation.Valid;
 
@@ -89,5 +90,12 @@ public interface AqDatasourceService {
      * @param id 数据源编号
      */
     void syncDatasourceSchema(Long id);
+
+    /**
+     * 批量更新表的启用状态
+     *
+     * @param reqVO 请求
+     */
+    void updateTableChecked(AqTableCheckedUpdateReqVO reqVO);
 
 }

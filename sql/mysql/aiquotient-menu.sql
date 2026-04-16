@@ -239,52 +239,7 @@ VALUES
 
 
 -- =============================================
--- 九、仪表板管理（parent_id = 5045）
--- =============================================
-
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5086, '仪表板', '', 2, 40, 5045,
-    'dashboard', 'ep:data-board', 'aiquotient/dashboard/index', 'AqDashboard',
-    0, b'1', b'1', b'1', NULL,
-    '1', NOW(), '1', NOW(), b'0');
-
--- 按钮权限
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES
-    (5087, '仪表板查询', 'ai:aq-dashboard:query', 3, 1, 5086, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0'),
-    (5088, '仪表板新增', 'ai:aq-dashboard:create', 3, 2, 5086, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0'),
-    (5089, '仪表板修改', 'ai:aq-dashboard:update', 3, 3, 5086, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0'),
-    (5090, '仪表板删除', 'ai:aq-dashboard:delete', 3, 4, 5086, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0');
-
--- 仪表板编辑器（隐藏子页面）
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5091, '仪表板编辑器', 'ai:aq-dashboard:update', 2, 41, 5045,
-    'dashboard/editor', '', 'aiquotient/dashboard/design/index', 'AqDashboardEditor',
-    0, b'0', b'0', b'1', NULL,
-    '1', NOW(), '1', NOW(), b'0');
-
--- 仪表板预览（隐藏子页面）
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5092, '仪表板预览', 'ai:aq-dashboard:query', 2, 42, 5045,
-    'dashboard/preview', '', 'aiquotient/dashboard/index', 'AqDashboardPreview',
-    0, b'0', b'0', b'1', NULL,
-    '1', NOW(), '1', NOW(), b'0');
-
-
--- =============================================
--- 十、嵌入式助手管理（parent_id = 5045）
+-- 九、嵌入式助手管理（parent_id = 5045）
 -- =============================================
 
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
@@ -372,38 +327,8 @@ VALUES
     (5106, '变量修改', 'ai:aq-variable:update', 3, 3, 5103, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0'),
     (5107, '变量删除', 'ai:aq-variable:delete', 3, 4, 5103, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0');
 
--- 11.3 外观设置
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5108, '外观设置', '', 2, 62, 5045,
-    'setting/appearance', 'ep:brush', 'aiquotient/appearance/index', 'AqAppearance',
-    0, b'1', b'1', b'1', NULL,
-    '1', NOW(), '1', NOW(), b'0');
-
--- 外观设置按钮权限
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES
-    (5109, '外观查询', 'ai:aq-appearance:query', 3, 1, 5108, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0'),
-    (5110, '外观修改', 'ai:aq-appearance:update', 3, 2, 5108, '', '', '', '', 0, b'1', b'1', b'1', NULL, '1', NOW(), '1', NOW(), b'0');
-
--- 11.4 关于/平台信息
-INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
-    `path`, `icon`, `component`, `component_name`,
-    `status`, `visible`, `keep_alive`, `always_show`, `i18n_key`,
-    `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES (5111, '关于', '', 2, 63, 5045,
-    'setting/about', 'ep:info-filled', 'aiquotient/about/index', 'AqAbout',
-    0, b'1', b'1', b'1', NULL,
-    '1', NOW(), '1', NOW(), b'0');
-
-
 -- =============================================
--- 十二、审计日志（parent_id = 5045）
+-- 十一、审计日志（parent_id = 5045）
 -- =============================================
 
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`,
@@ -569,15 +494,6 @@ WHERE id BETWEEN 5043 AND 5124
 --   │       │   ├── [记录反馈] (5122)
 --   │       │   └── [记录导出] (5123)
 --   │       │
---   │       ├── 仪表板 (5086)
---   │       │   ├── [查询] (5087)
---   │       │   ├── [新增] (5088)
---   │       │   ├── [修改] (5089)
---   │       │   └── [删除] (5090)
---   │       │
---   │       ├── 仪表板编辑器 (5091) [hidden]
---   │       ├── 仪表板预览 (5092) [hidden]
---   │       │
 --   │       ├── 嵌入式助手 (5093)
 --   │       │   ├── [查询] (5094)
 --   │       │   ├── [新增] (5095)
@@ -596,12 +512,6 @@ WHERE id BETWEEN 5043 AND 5124
 --   │       │   ├── [新增] (5105)
 --   │       │   ├── [修改] (5106)
 --   │       │   └── [删除] (5107)
---   │       │
---   │       ├── 外观设置 (5108)
---   │       │   ├── [查询] (5109)
---   │       │   └── [修改] (5110)
---   │       │
---   │       ├── 关于 (5111)
 --   │       │
 --   │       ├── 审计日志 (5112)
 --   │       │   ├── [查询] (5113)
@@ -628,12 +538,10 @@ WHERE id BETWEEN 5043 AND 5124
 -- ai:aq-permission:query / create / update / delete
 -- ai:aq-chat:query / delete
 -- ai:aq-chat-record:query / delete / feedback / export
--- ai:aq-dashboard:query / create / update / delete
 -- ai:aq-embedded:query / create / update / delete
 -- ai:aq-setting:query / update
 -- ai:aq-variable:query / create / update / delete
 -- ai:aq-view:query / create / update / delete
--- ai:aq-appearance:query / update
 -- ai:aq-audit:query / export
 
 
@@ -641,7 +549,21 @@ WHERE id BETWEEN 5043 AND 5124
 -- 附录2：升级修复 SQL（若数据库已执行过旧版 INSERT，执行此 UPDATE 修复组件路径）
 -- =============================================
 -- UPDATE system_menu SET component = 'aiquotient/chatRecord/index' WHERE id = 5081 AND deleted = b'0';
--- UPDATE system_menu SET component = 'aiquotient/appearance/index' WHERE id = 5108 AND deleted = b'0';
--- UPDATE system_menu SET component = 'aiquotient/about/index'      WHERE id = 5111 AND deleted = b'0';
 -- UPDATE system_menu SET component = 'aiquotient/auditLog/index'   WHERE id = 5112 AND deleted = b'0';
+
+
+-- =============================================
+-- 附录3：清理已删除功能（仪表板 / 外观设置 / 关于）
+-- 若数据库已执行过包含这些菜单的旧版 SQL，执行以下语句清理
+-- =============================================
+
+-- 删除菜单项（仪表板: 5086~5092, 外观设置: 5108~5110, 关于: 5111）
+-- DELETE FROM `system_menu` WHERE `id` IN (5086, 5087, 5088, 5089, 5090, 5091, 5092, 5108, 5109, 5110, 5111);
+
+-- 删除角色-菜单关联
+-- DELETE FROM `system_role_menu` WHERE `menu_id` IN (5086, 5087, 5088, 5089, 5090, 5091, 5092, 5108, 5109, 5110, 5111);
+
+-- 删除仪表板相关表（如果已创建）
+-- DROP TABLE IF EXISTS `aq_dashboard_widget`;
+-- DROP TABLE IF EXISTS `aq_dashboard`;
 

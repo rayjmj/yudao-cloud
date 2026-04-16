@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.aiquotient.engine.parser;
 
+import cn.iocoder.yudao.module.aiquotient.engine.dsl.AqDslSpec;
+import cn.iocoder.yudao.module.aiquotient.engine.dsl.AqDslSpec.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,6 +9,7 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -52,6 +55,139 @@ public class AqJsonExtractor {
             log.warn("[extractSqlResult] JSON 解析失败: {}", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 从 LLM 响应中提取 DSL 结果
+     * <p>
+     * 将 LLM 返回的 JSON 文本解析为 {@link AqDslSpec} 结构化 DSL。
+     * </p>
+     *
+     * @param llmResponse LLM 原始响应文本
+     * @return DSL 规范对象，解析失败时返回 null
+     */
+    public AqDslSpec extractDslResult(String llmResponse) {
+        String json = extractJsonString(llmResponse);
+        if (json == null) {
+            log.warn("[extractDslResult] 无法从 LLM 响应中提取 JSON: {}", truncate(llmResponse));
+            return null;
+        }
+        try {
+            JsonNode node = OBJECT_MAPPER.readTree(json);
+            AqDslSpec dsl = new AqDslSpec();
+
+            // 基础字段
+            dsl.setSuccess(node.path("success").asBoolean(true));
+            dsl.setError(node.path("error").asText(null));
+            dsl.setSource(node.path("source").asText(null));
+            dsl.setMode(node.path("mode").asText("aggregate"));
+            dsl.setChartType(node.path("chart_type").asText(
+                    node.path("chartType").asText(
+                            node.path("chart-type").asText("table"))));
+            dsl.setBrief(node.path("brief").asText(null));
+            dsl.setLimit(node.path("limit").isNumber() ? node.path("limit").asInt() : null);
+
+            // JOINs
+            JsonNode joinsNode = node.path("joins");
+            if (joinsNode.isArray() && !joinsNode.isEmpty()) {
+                List<JoinSpec> joins = new ArrayList<>();
+                for (JsonNode joinNode : joinsNode) {
+                    JoinSpec join = new JoinSpec();
+                    join.setTable(joinNode.path("table").asText(null));
+                    join.setLeftField(joinNode.path("leftField").asText(null));
+                    join.setRightField(joinNode.path("rightField").asText(null));
+                    join.setType(joinNode.path("type").asText("LEFT"));
+                    joins.add(join);
+                }
+                dsl.setJoins(joins);
+            }
+
+            // Dimensions
+            JsonNode dimsNode = node.path("dimensions");
+            if (dimsNode.isArray()) {
+                List<String> dims = OBJECT_MAPPER.convertValue(dimsNode, new TypeReference<>() {});
+                dsl.setDimensions(dims);
+            }
+
+            // Measures
+            JsonNode measuresNode = node.path("measures");
+            if (measuresNode.isArray() && !measuresNode.isEmpty()) {
+                List<MeasureSpec> measures = new ArrayList<>();
+                for (JsonNode mNode : measuresNode) {
+                    MeasureSpec m = new MeasureSpec();
+                    m.setField(mNode.path("field").asText(null));
+                    m.setAgg(mNode.path("agg").asText("SUM"));
+                    m.setAlias(mNode.path("alias").asText(null));
+                    measures.add(m);
+                }
+                dsl.setMeasures(measures);
+            }
+
+            // Detail fields
+            JsonNode detailNode = node.path("detailFields");
+            if (detailNode.isArray()) {
+                List<String> details = OBJECT_MAPPER.convertValue(detailNode, new TypeReference<>() {});
+                dsl.setDetailFields(details);
+            }
+
+            // Filters
+            dsl.setFilters(parseFilterSpecs(node.path("filters")));
+
+            // Having
+            dsl.setHaving(parseFilterSpecs(node.path("having")));
+
+            // Sort
+            JsonNode sortNode = node.path("sort");
+            if (sortNode.isArray() && !sortNode.isEmpty()) {
+                List<SortSpec> sorts = new ArrayList<>();
+                for (JsonNode sNode : sortNode) {
+                    SortSpec s = new SortSpec();
+                    s.setField(sNode.path("field").asText(null));
+                    s.setOrder(sNode.path("order").asText("ASC"));
+                    sorts.add(s);
+                }
+                dsl.setSort(sorts);
+            }
+
+            return dsl;
+        } catch (Exception e) {
+            log.warn("[extractDslResult] DSL JSON 解析失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 解析过滤条件数组
+     */
+    private List<FilterSpec> parseFilterSpecs(JsonNode arrayNode) {
+        if (arrayNode == null || !arrayNode.isArray() || arrayNode.isEmpty()) {
+            return null;
+        }
+        List<FilterSpec> filters = new ArrayList<>();
+        for (JsonNode fNode : arrayNode) {
+            FilterSpec f = new FilterSpec();
+            f.setField(fNode.path("field").asText(null));
+            f.setOp(fNode.path("op").asText("="));
+            // value 可以是字符串、数字或数组
+            JsonNode valueNode = fNode.path("value");
+            if (valueNode.isArray()) {
+                List<Object> values = new ArrayList<>();
+                for (JsonNode v : valueNode) {
+                    if (v.isNumber()) {
+                        values.add(v.numberValue());
+                    } else {
+                        values.add(v.asText());
+                    }
+                }
+                f.setValue(values);
+            } else if (valueNode.isNumber()) {
+                f.setValue(valueNode.numberValue());
+            } else if (!valueNode.isMissingNode() && !valueNode.isNull()) {
+                f.setValue(valueNode.asText());
+            }
+            filters.add(f);
+        }
+        return filters;
     }
 
     /**

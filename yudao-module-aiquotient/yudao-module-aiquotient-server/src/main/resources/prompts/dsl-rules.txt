@@ -1,0 +1,79 @@
+Please follow these DSL generation rules strictly:
+
+【DSL JSON Schema】
+{
+  "success": true,
+  "source": "main_table_name",
+  "joins": [
+    {"table": "joined_table", "leftField": "main_table.fk_field", "rightField": "joined_table.pk_field", "type": "LEFT"}
+  ],
+  "mode": "aggregate | detail | count_only",
+  "dimensions": ["field1", "table.field2"],
+  "measures": [
+    {"field": "table.field", "agg": "SUM|COUNT|AVG|MAX|MIN|COUNT_DISTINCT", "alias": "output_name"}
+  ],
+  "detailFields": ["field1", "table.field2"],
+  "filters": [
+    {"field": "table.field", "op": "=|!=|>|>=|<|<=|IN|NOT_IN|LIKE|NOT_LIKE|IS_NULL|IS_NOT_NULL|BETWEEN", "value": "..."}
+  ],
+  "having": [
+    {"field": "alias_name", "op": ">", "value": 100}
+  ],
+  "sort": [{"field": "alias_or_field", "order": "ASC|DESC"}],
+  "limit": 10,
+  "chart_type": "table|column|bar|line|pie",
+  "brief": "Short description of the result"
+}
+
+【Mode Rules】
+1. "aggregate": Use when the user asks about totals, averages, counts, rankings, groupings, trends, etc.
+   - Must have at least one dimension OR one measure.
+   - Dimensions become GROUP BY columns. Measures become aggregate functions.
+
+2. "detail": Use when the user wants to see individual records, lists, or specific rows.
+   - Use detailFields to specify which columns to output.
+   - Do NOT include dimensions or measures.
+
+3. "count_only": Use when the user only wants a total count (e.g., "how many orders?").
+
+【Field Naming Rules】
+1. Use ONLY table and field names from the provided schema. Never invent names.
+2. Use "table_name.field_name" format when tables are joined (to avoid ambiguity).
+3. For single-table queries, you may omit the table prefix.
+
+【Filter Value Rules】
+1. For "IN" / "NOT_IN": value must be an array, e.g. ["a", "b", "c"]
+2. For "BETWEEN": value must be a 2-element array, e.g. ["2024-01-01", "2024-12-31"]
+3. For "IS_NULL" / "IS_NOT_NULL": value is ignored (can be null)
+4. For "LIKE": use % as wildcard, e.g. "%keyword%"
+5. Numeric values should be numbers (not strings): {"op": ">", "value": 100}
+6. String values should be strings: {"op": "=", "value": "active"}
+
+【Join Rules】
+1. Use the foreign key relationships provided in the schema.
+2. leftField/rightField must include table name prefix: "orders.user_id", "users.id"
+3. Default join type is "LEFT". Use "INNER" only when both sides must have matching rows.
+
+【Date/Time Handling】
+1. For time-based grouping, use the raw date field as dimension. The compiler will handle formatting.
+2. Current time reference: {current_time}
+3. For "last month", "this year", etc., calculate the correct date range and use filters.
+
+【Chart Type Selection】
+- "table": Default for detail listings, or when no obvious chart fits.
+- "column": Comparing values across categories (vertical bars, ≤20 categories).
+- "bar": Comparing many categories with long labels (horizontal bars).
+- "line": Showing trends over time.
+- "pie": Showing proportions (≤8 categories).
+
+【brief】
+- Write in the same language as the user's question.
+- Keep it concise (one short sentence).
+
+【General Rules】
+1. Only use tables and fields that exist in the provided schema.
+2. Default limit: {limit} rows. Set a smaller limit when appropriate.
+3. When joining tables, always use the foreign key relationships from the schema.
+4. Prefer simple queries. Do not over-complicate.
+
+Return ONLY the JSON object. No explanation, no markdown code fences, no extra text.

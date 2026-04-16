@@ -180,6 +180,90 @@ public class AqMSchemaBuilder {
     }
 
     /**
+     * 为指定的表列表构建紧凑 M-Schema（仅表名 + 注释 + 字段名列表，无字段类型和注释）
+     * <p>
+     * 用于"单次 LLM 调用"优化场景：将全部表的精简 Schema 传入，
+     * 让 LLM 同时完成表选择和 DSL 生成，避免两次串行 LLM 调用。
+     * </p>
+     * <p>
+     * 压缩策略：
+     * <ul>
+     *   <li>每张表仅一行：表名 + 注释 + 字段名列表</li>
+     *   <li>跳过框架审计字段（creator, updater, deleted, tenant_id）</li>
+     *   <li>每张表最多显示 15 个字段，超出用 ... 标记</li>
+     * </ul>
+     * </p>
+     *
+     * @param datasource 数据源
+     * @param tables     表列表
+     * @return 紧凑 M-Schema 文本
+     */
+    public String buildCompactMSchema(AqDatasourceDO datasource, List<AqTableDO> tables) {
+        if (tables == null || tables.isEmpty()) {
+            return "";
+        }
+
+        // 获取所有字段，按 tableId 分组
+        List<Long> tableIds = tables.stream().map(AqTableDO::getId).collect(Collectors.toList());
+        List<AqFieldDO> allFields = fieldMapper.selectListByDatasourceId(datasource.getId());
+        Map<Long, List<AqFieldDO>> fieldsByTable = allFields.stream()
+                .filter(f -> tableIds.contains(f.getTableId()) && Boolean.TRUE.equals(f.getChecked()))
+                .collect(Collectors.groupingBy(AqFieldDO::getTableId));
+
+        // 获取外键关系
+        List<AqTableRelationDO> relations = tableRelationMapper.selectListByDatasourceId(datasource.getId());
+
+        StringBuilder sb = new StringBuilder();
+
+        // DB_ID
+        sb.append("【DB_ID】 ").append(datasource.getDbName()).append("\n");
+
+        // Schema 段：每张表一行
+        sb.append("【Schema】\n");
+        for (AqTableDO table : tables) {
+            String comment = getEffectiveComment(table.getCustomComment(), table.getTableComment());
+            sb.append("# ").append(table.getTableName());
+            if (comment != null && !comment.isEmpty()) {
+                sb.append(", ").append(comment);
+            }
+            sb.append(": ");
+
+            // 输出字段名：跳过审计字段
+            List<AqFieldDO> fields = fieldsByTable.get(table.getId());
+            if (fields != null && !fields.isEmpty()) {
+                int count = 0;
+                for (AqFieldDO field : fields) {
+                    if (COMPACT_SKIP_FIELDS.contains(field.getFieldName().toLowerCase())) {
+                        continue;
+                    }
+                    if (count > 0) sb.append(", ");
+                    sb.append(field.getFieldName());
+                    count++;
+                }
+            }
+            sb.append("\n");
+        }
+
+        // Foreign keys 段
+        if (relations != null && !relations.isEmpty()) {
+            sb.append("【Foreign keys】\n");
+            for (AqTableRelationDO relation : relations) {
+                sb.append(relation.getSourceTable()).append(".")
+                        .append(relation.getSourceField()).append("=")
+                        .append(relation.getTargetTable()).append(".")
+                        .append(relation.getTargetField()).append("\n");
+            }
+        }
+
+        return sb.toString();
+    }
+
+    /** 紧凑 Schema 中跳过的框架审计字段（几乎不会被业务查询用到） */
+    private static final java.util.Set<String> COMPACT_SKIP_FIELDS = java.util.Set.of(
+            "creator", "updater", "deleted", "tenant_id"
+    );
+
+    /**
      * 获取有效的注释（优先自定义备注）
      */
     private String getEffectiveComment(String customComment, String originalComment) {

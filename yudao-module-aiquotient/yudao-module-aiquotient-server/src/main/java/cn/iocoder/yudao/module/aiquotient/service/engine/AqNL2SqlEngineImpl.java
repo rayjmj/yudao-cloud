@@ -18,6 +18,10 @@ import cn.iocoder.yudao.module.aiquotient.dal.mysql.chat.AqChatRecordMapper;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqTableMapper;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqTableRelationMapper;
 import cn.iocoder.yudao.module.aiquotient.engine.connector.AqSqlExecutor;
+import cn.iocoder.yudao.module.aiquotient.engine.dsl.AqDslCompiler;
+import cn.iocoder.yudao.module.aiquotient.engine.dsl.AqDslSpec;
+import cn.iocoder.yudao.module.aiquotient.engine.dialect.AqDialect;
+import cn.iocoder.yudao.module.aiquotient.engine.dialect.AqDialectFactory;
 import cn.iocoder.yudao.module.aiquotient.engine.parser.AqJsonExtractor;
 import cn.iocoder.yudao.module.aiquotient.engine.parser.AqReasoningParser;
 import cn.iocoder.yudao.module.aiquotient.engine.parser.AqSqlValidator;
@@ -104,6 +108,8 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
     private AqReasoningParser reasoningParser;
     @Resource
     private AqSqlExecutor sqlExecutor;
+    @Resource
+    private AqDslCompiler dslCompiler;
     @Resource
     private AqTableMapper tableMapper;
     @Resource
@@ -210,105 +216,207 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                     log.info("[processQuestion] 使用模型: id={}, name={}, model={}, platform={}",
                             model.getId(), model.getName(), model.getModel(), model.getPlatform());
 
-                    // ==================== 智能表过滤：LLM 两阶段表选择 ====================
-                    if (checkedTables.size() > TABLE_FILTER_THRESHOLD) {
-                        int originalCount = checkedTables.size();
-                        checkedTables = filterRelevantTables(checkedTables, question, history,
-                                datasource, chatModel, platform, model);
-                        log.info("[processQuestion] 智能表过滤: {} → {} 张表", originalCount, checkedTables.size());
+                    // ==================== 4. Prompt & LLM（NL2DSL 优先，失败回退 NL2SQL） ====================
+                    // DSL 路径：LLM 生成结构化 DSL JSON → 编译器翻译为 SQL（更快、更准确）
+                    // NL2SQL 路径：LLM 直接生成 SQL（兜底方案）
+                    //
+                    // 性能优化：当表数量超过阈值时，使用"紧凑 Schema 单次调用"方案，
+                    // 将全部表的精简 Schema（表名+字段名）直接传入 DSL prompt，
+                    // 让 LLM 在一次调用中同时完成表选择和 DSL 生成，省去独立的表选择 LLM 调用（~7s）。
+                    AqDialect dialect = AqDialectFactory.getDialect(datasource.getType());
+                    String finalSql = null;
+                    String rawLlmContent = null;
+                    String reasoningContent = null;
+                    String answerContent = null;
+                    String chartType = null;
+                    String briefText = null;
+                    long llmDuration = 0;
+                    List<Message> messages = null;
+                    boolean usedDsl = false;
+                    boolean useCompactSchema = checkedTables.size() > TABLE_FILTER_THRESHOLD;
+
+                    // ---- 尝试 DSL 路径 ----
+                    try {
+                        if (useCompactSchema) {
+                            // 紧凑 Schema 单次调用：全部表传入，LLM 自行选择 + 生成 DSL
+                            String compactSchema = mSchemaBuilder.buildCompactMSchema(datasource, checkedTables);
+                            messages = promptBuilder.buildDslWithCompactSchemaMessages(
+                                    datasource, compactSchema, question, history,
+                                    terminologyText, trainingText, customPromptText);
+                            log.info("[processQuestion] 使用紧凑 Schema 单次调用 (全部 {} 张表, schema={}字符)",
+                                    checkedTables.size(), compactSchema.length());
+                        } else {
+                            // 表数量少（≤阈值），直接用完整 M-Schema
+                            messages = promptBuilder.buildDslGenerationMessages(
+                                    datasource, checkedTables, question, history,
+                                    terminologyText, trainingText, customPromptText);
+                        }
+
+                        int totalPromptChars = messages.stream().mapToInt(m -> m.getText() != null ? m.getText().length() : 0).sum();
+                        log.info("[processQuestion] DSL Prompt 构建完成: messages={}, totalChars={}, checkedTables={}",
+                                messages.size(), totalPromptChars, checkedTables.size());
+
+                        long llmStartTime = System.currentTimeMillis();
+                        ChatResponse chatResponse = chatModel.call(new Prompt(messages, options));
+                        llmDuration = System.currentTimeMillis() - llmStartTime;
+
+                        rawLlmContent = AiUtils.getChatResponseContent(chatResponse);
+                        log.info("[processQuestion] DSL LLM 调用完成, duration={}ms, contentLength={}",
+                                llmDuration, rawLlmContent != null ? rawLlmContent.length() : 0);
+
+                        if (rawLlmContent != null && !rawLlmContent.isBlank()) {
+                            AqReasoningParser.ParsedContent parsed = reasoningParser.parse(rawLlmContent);
+                            reasoningContent = parsed.getReasoningContent();
+                            answerContent = parsed.getAnswerContent();
+
+                            if ((reasoningContent == null || reasoningContent.isBlank()) && chatResponse.getResult() != null) {
+                                String metaReasoning = reasoningParser.extractReasoningFromMetadata(
+                                        chatResponse.getResult().getOutput().getMetadata());
+                                if (metaReasoning != null && !metaReasoning.isBlank()) {
+                                    reasoningContent = metaReasoning;
+                                }
+                            }
+
+                            // 解析 DSL JSON
+                            AqDslSpec dslSpec = jsonExtractor.extractDslResult(answerContent);
+                            if (dslSpec != null && dslSpec.isSuccess() && dslSpec.getSource() != null) {
+                                // DSL 编译为 SQL
+                                String compiledSql = dslCompiler.compile(dslSpec, dialect);
+                                // 变量替换
+                                compiledSql = resolveVariables(compiledSql, variableList);
+                                // 权限过滤注入
+                                if (permissionList != null && !permissionList.isEmpty()) {
+                                    try {
+                                        String permissionSql = applyPermissionFilters(compiledSql, permissionList, userId, chatModel, platform, model);
+                                        if (permissionSql != null && !permissionSql.isBlank()) {
+                                            compiledSql = permissionSql;
+                                        }
+                                    } catch (Exception e) {
+                                        log.warn("[processQuestion] DSL 权限过滤注入失败: {}", e.getMessage());
+                                    }
+                                }
+                                finalSql = compiledSql;
+                                chartType = dslSpec.getChartType();
+                                briefText = dslSpec.getBrief();
+                                usedDsl = true;
+                                log.info("[processQuestion] DSL 编译成功: sql长度={}", finalSql.length());
+                            } else if (dslSpec != null && !dslSpec.isSuccess()) {
+                                // LLM 明确表示无法处理
+                                String errorMsg = dslSpec.getError() != null ? dslSpec.getError() : "LLM 判断无法生成查询";
+                                sink.next(buildSseEvent("sql-result", success(answerContent)));
+                                sink.next(buildSseEvent("brief", success(dslSpec.getBrief())));
+                                finishRecordWithError(record, errorMsg);
+                                sink.next(buildSseEvent("finish", success("completed")));
+                                sink.complete();
+                                return;
+                            } else {
+                                log.info("[processQuestion] DSL 解析失败，将回退到 NL2SQL");
+                            }
+                        }
+                    } catch (AqDslCompiler.DslCompileException e) {
+                        log.warn("[processQuestion] DSL 编译失败，回退到 NL2SQL: {}", e.getMessage());
+                    } catch (Exception e) {
+                        log.warn("[processQuestion] DSL 路径异常，回退到 NL2SQL: {}", e.getMessage());
                     }
 
-                    // ==================== 4. Prompt & LLM（SQL 生成） ====================
-                    List<Message> messages = promptBuilder.buildSqlGenerationMessages(
-                            datasource, checkedTables, question, history,
-                            terminologyText, trainingText, customPromptText);
+                    // ---- NL2SQL 回退路径 ----
+                    if (finalSql == null) {
+                        log.info("[processQuestion] 使用 NL2SQL 回退路径");
 
-                    // 打印 Prompt 大小，帮助定位慢的原因
-                    int totalPromptChars = messages.stream().mapToInt(m -> m.getText() != null ? m.getText().length() : 0).sum();
-                    log.info("[processQuestion] Prompt 构建完成: messages={}, totalChars={}, checkedTables={}",
-                            messages.size(), totalPromptChars, checkedTables.size());
+                        // NL2SQL 需要完整 M-Schema，表太多时用 LLM 过滤
+                        List<AqTableDO> sqlTables = checkedTables;
+                        if (sqlTables.size() > TABLE_FILTER_THRESHOLD) {
+                            int originalCount = sqlTables.size();
+                            sqlTables = filterRelevantTables(sqlTables, question, history,
+                                    datasource, chatModel, platform, model);
+                            log.info("[processQuestion] NL2SQL 回退路径: 智能表过滤 {} → {} 张表", originalCount, sqlTables.size());
+                        }
 
-                    long llmStartTime = System.currentTimeMillis();
-                    ChatResponse chatResponse = chatModel.call(new Prompt(messages, options));
-                    long llmDuration = System.currentTimeMillis() - llmStartTime;
+                        messages = promptBuilder.buildSqlGenerationMessages(
+                                datasource, sqlTables, question, history,
+                                terminologyText, trainingText, customPromptText);
 
-                    String rawLlmContent = AiUtils.getChatResponseContent(chatResponse);
-                    log.info("[processQuestion] SQL 生成 LLM 调用完成, duration={}ms, contentLength={}",
-                            llmDuration, rawLlmContent != null ? rawLlmContent.length() : 0);
+                        int totalPromptChars = messages.stream().mapToInt(m -> m.getText() != null ? m.getText().length() : 0).sum();
+                        log.info("[processQuestion] NL2SQL Prompt 构建完成: messages={}, totalChars={}",
+                                messages.size(), totalPromptChars);
 
-                    if (rawLlmContent == null || rawLlmContent.isBlank()) {
-                        sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_LLM_RESPONSE_INVALID)));
-                        finishRecordWithError(record, "LLM 返回空内容");
-                        sink.next(buildSseEvent("finish", success("completed")));
-                        sink.complete();
-                        return;
+                        long llmStartTime = System.currentTimeMillis();
+                        ChatResponse chatResponse = chatModel.call(new Prompt(messages, options));
+                        llmDuration = System.currentTimeMillis() - llmStartTime;
+
+                        rawLlmContent = AiUtils.getChatResponseContent(chatResponse);
+                        log.info("[processQuestion] NL2SQL LLM 调用完成, duration={}ms", llmDuration);
+
+                        if (rawLlmContent == null || rawLlmContent.isBlank()) {
+                            sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_LLM_RESPONSE_INVALID)));
+                            finishRecordWithError(record, "LLM 返回空内容");
+                            sink.next(buildSseEvent("finish", success("completed")));
+                            sink.complete();
+                            return;
+                        }
+
+                        AqReasoningParser.ParsedContent parsed = reasoningParser.parse(rawLlmContent);
+                        reasoningContent = parsed.getReasoningContent();
+                        answerContent = parsed.getAnswerContent();
+
+                        if ((reasoningContent == null || reasoningContent.isBlank()) && chatResponse.getResult() != null) {
+                            String metaReasoning = reasoningParser.extractReasoningFromMetadata(
+                                    chatResponse.getResult().getOutput().getMetadata());
+                            if (metaReasoning != null && !metaReasoning.isBlank()) {
+                                reasoningContent = metaReasoning;
+                            }
+                        }
+
+                        AqJsonExtractor.SqlGenerationResult sqlResult = jsonExtractor.extractSqlResult(answerContent);
+                        if (sqlResult == null) {
+                            sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_LLM_RESPONSE_INVALID)));
+                            finishRecordWithError(record, "JSON 解析失败，原始内容: " + truncate(answerContent, 500));
+                            sink.next(buildSseEvent("finish", success("completed")));
+                            sink.complete();
+                            return;
+                        }
+                        if (!sqlResult.isSuccess()) {
+                            String errorMsg = sqlResult.getError() != null ? sqlResult.getError() : "LLM 判断无法生成 SQL";
+                            sink.next(buildSseEvent("sql-result", success(answerContent)));
+                            sink.next(buildSseEvent("brief", success(sqlResult.getBrief())));
+                            finishRecordWithError(record, errorMsg);
+                            sink.next(buildSseEvent("finish", success("completed")));
+                            sink.complete();
+                            return;
+                        }
+
+                        String generatedSql = sqlResult.getSql();
+                        try {
+                            sqlValidator.validateReadOnly(generatedSql);
+                        } catch (IllegalArgumentException e) {
+                            sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_SQL_NOT_SELECT)));
+                            finishRecordWithError(record, "SQL 安全校验失败: " + e.getMessage());
+                            sink.next(buildSseEvent("finish", success("completed")));
+                            sink.complete();
+                            return;
+                        }
+                        finalSql = sqlValidator.ensureLimit(generatedSql, DEFAULT_LIMIT, datasource.getType());
+                        finalSql = resolveVariables(finalSql, variableList);
+                        if (permissionList != null && !permissionList.isEmpty()) {
+                            try {
+                                String permissionSql = applyPermissionFilters(finalSql, permissionList, userId, chatModel, platform, model);
+                                if (permissionSql != null && !permissionSql.isBlank()) {
+                                    finalSql = permissionSql;
+                                }
+                            } catch (Exception e) {
+                                log.warn("[processQuestion] 权限过滤注入失败，使用原始 SQL: {}", e.getMessage());
+                            }
+                        }
+                        chartType = sqlResult.getChartType();
+                        briefText = sqlResult.getBrief();
                     }
 
                     // ==================== 5. SSE event: sql-result ====================
-                    AqReasoningParser.ParsedContent parsed = reasoningParser.parse(rawLlmContent);
-                    String reasoningContent = parsed.getReasoningContent();
-                    String answerContent = parsed.getAnswerContent();
-
-                    if ((reasoningContent == null || reasoningContent.isBlank()) && chatResponse.getResult() != null) {
-                        String metaReasoning = reasoningParser.extractReasoningFromMetadata(
-                                chatResponse.getResult().getOutput().getMetadata());
-                        if (metaReasoning != null && !metaReasoning.isBlank()) {
-                            reasoningContent = metaReasoning;
-                        }
-                    }
-
-                    AqJsonExtractor.SqlGenerationResult sqlResult = jsonExtractor.extractSqlResult(answerContent);
-                    if (sqlResult == null) {
-                        sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_LLM_RESPONSE_INVALID)));
-                        finishRecordWithError(record, "JSON 解析失败，原始内容: " + truncate(answerContent, 500));
-                        sink.next(buildSseEvent("finish", success("completed")));
-                        sink.complete();
-                        return;
-                    }
-                    if (!sqlResult.isSuccess()) {
-                        String errorMsg = sqlResult.getError() != null ? sqlResult.getError() : "LLM 判断无法生成 SQL";
-                        sink.next(buildSseEvent("sql-result", success(answerContent)));
-                        sink.next(buildSseEvent("brief", success(sqlResult.getBrief())));
-                        finishRecordWithError(record, errorMsg);
-                        sink.next(buildSseEvent("finish", success("completed")));
-                        sink.complete();
-                        return;
-                    }
-
                     sink.next(buildSseEvent("sql-result", success(answerContent)));
+                    log.info("[processQuestion] 查询生成完成, mode={}, compactSchema={}, duration={}ms",
+                            usedDsl ? "DSL" : "NL2SQL", useCompactSchema, llmDuration);
 
                     // ==================== 6. SSE event: sql ====================
-                    String generatedSql = sqlResult.getSql();
-
-                    // 安全校验
-                    try {
-                        sqlValidator.validateReadOnly(generatedSql);
-                    } catch (IllegalArgumentException e) {
-                        sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_SQL_NOT_SELECT)));
-                        finishRecordWithError(record, "SQL 安全校验失败: " + e.getMessage());
-                        sink.next(buildSseEvent("finish", success("completed")));
-                        sink.complete();
-                        return;
-                    }
-
-                    // 确保 LIMIT
-                    String finalSql = sqlValidator.ensureLimit(generatedSql, DEFAULT_LIMIT, datasource.getType());
-
-                    // 变量替换：解析 SQL 中的 {{variable_name}} 占位符
-                    finalSql = resolveVariables(finalSql, variableList);
-
-                    // 权限过滤注入
-                    if (permissionList != null && !permissionList.isEmpty()) {
-                        try {
-                            String permissionSql = applyPermissionFilters(finalSql, permissionList, userId, chatModel, platform, model);
-                            if (permissionSql != null && !permissionSql.isBlank()) {
-                                finalSql = permissionSql;
-                            }
-                        } catch (Exception e) {
-                            log.warn("[processQuestion] 权限过滤注入失败，使用原始 SQL: {}", e.getMessage());
-                        }
-                    }
-
                     sink.next(buildSseEvent("sql", success(finalSql)));
 
                     // ==================== 7. SSE event: sql-data（含自动修复重试） ====================
@@ -384,7 +492,7 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                     final AqSqlExecutor.SqlExecutionResult pExecutionResult = executionResult;
                     final String pQuestion = question;
 
-                    String chartType = sqlResult.getChartType();
+                    // chartType 已在 DSL/NL2SQL 路径中设置
                     final String[] chartConfigJsonHolder = {null};
                     final String[] analysisContentHolder = {null};
                     final String[] predictContentHolder = {null};
@@ -399,7 +507,7 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                         }
                     }
 
-                    sink.next(buildSseEvent("brief", success(sqlResult.getBrief())));
+                    sink.next(buildSseEvent("brief", success(briefText)));
 
                     // ==================== 9. 先保存核心数据 + 发送 finish，让用户立即看到结果 ====================
                     record.setSqlAnswer(rawLlmContent);
@@ -852,7 +960,7 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
         }
     }
 
-    // ======================== 智能表过滤（两阶段 LLM） ========================
+    // ======================== 智能表过滤（LLM 精选） ========================
 
     /**
      * 两阶段 LLM 表选择：用快模型从全部 checked 表中选出与问题相关的表

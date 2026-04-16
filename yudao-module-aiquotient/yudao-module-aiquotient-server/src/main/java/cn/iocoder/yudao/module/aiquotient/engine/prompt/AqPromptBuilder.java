@@ -59,6 +59,7 @@ public class AqPromptBuilder {
     /** 需要加载的模板文件名列表（不含扩展名） */
     private static final List<String> TEMPLATE_NAMES = List.of(
             "sql-system", "sql-rules", "sql-process-check",
+            "dsl-system", "dsl-rules",
             "chart-system", "chart-rules",
             "analysis-system",
             "predict-system",
@@ -195,6 +196,170 @@ public class AqPromptBuilder {
         }
 
         // 12. 当前用户问题
+        messages.add(new UserMessage(question));
+
+        return messages;
+    }
+
+    // ======================== DSL 生成 ========================
+
+    /**
+     * 构建 DSL 生成的多轮对话消息列表
+     * <p>
+     * 与 SQL 生成类似，但 LLM 输出结构化 DSL JSON 而非直接生成 SQL。
+     * DSL 方案的 Prompt 更精简：无需方言规则和流程检查步骤。
+     * </p>
+     *
+     * @param datasource   目标数据源
+     * @param tables       可用表列表（已筛选）
+     * @param question     用户当前问题
+     * @param history      历史对话记录（按时间正序）
+     * @param terminology  业务术语说明，可为空
+     * @param training     训练示例，可为空
+     * @param customPrompt 自定义附加指令，可为空
+     * @return 多轮对话消息列表
+     */
+    public List<Message> buildDslGenerationMessages(AqDatasourceDO datasource,
+                                                     List<AqTableDO> tables,
+                                                     String question,
+                                                     List<AqChatRecordDO> history,
+                                                     String terminology,
+                                                     String training,
+                                                     String customPrompt) {
+        List<Message> messages = new ArrayList<>();
+
+        // 1. SystemMessage: DSL 系统角色设定
+        messages.add(new SystemMessage(getTemplate("dsl-system")));
+
+        // 2. DSL 规则（无需方言规则 — DSL 方言无关！）
+        String rulesContent = getTemplate("dsl-rules")
+                .replace("{limit}", String.valueOf(DEFAULT_LIMIT))
+                .replace("{current_time}", LocalDateTime.now().format(DATETIME_FORMATTER));
+        messages.add(new UserMessage(rulesContent));
+
+        // 3. 助手确认理解规则
+        messages.add(new AssistantMessage("Understood. I will generate structured DSL JSON following the schema above."));
+
+        // 4. M-Schema 注入（与 SQL 生成完全相同）
+        String mSchema = mSchemaBuilder.buildMSchema(datasource, tables);
+        messages.add(new UserMessage(mSchema));
+
+        // 5. 助手确认已读 Schema
+        messages.add(new AssistantMessage(
+                "I have read the schema. I will only reference tables and fields listed above."));
+
+        // 6. 可选：业务术语
+        if (isNotBlank(terminology)) {
+            messages.add(new UserMessage("【Business Terminology】\n" + terminology));
+            messages.add(new AssistantMessage(
+                    "Understood. I will apply the business terminology definitions above."));
+        }
+
+        // 7. 可选：训练示例
+        if (isNotBlank(training)) {
+            messages.add(new UserMessage("【Training Examples】\n" + training));
+            messages.add(new AssistantMessage(
+                    "Understood. I will reference the training examples."));
+        }
+
+        // 8. 可选：自定义指令
+        if (isNotBlank(customPrompt)) {
+            messages.add(new UserMessage("【Additional Instructions】\n" + customPrompt));
+            messages.add(new AssistantMessage(
+                    "Understood. I will follow the additional instructions provided."));
+        }
+
+        // 9. 历史对话记录（交替 User/Assistant）
+        if (history != null && !history.isEmpty()) {
+            for (AqChatRecordDO record : history) {
+                messages.add(new UserMessage(record.getQuestion()));
+                String assistantReply = buildHistoryAssistantReply(record);
+                messages.add(new AssistantMessage(assistantReply));
+            }
+        }
+
+        // 10. 当前用户问题
+        messages.add(new UserMessage(question));
+
+        return messages;
+    }
+
+    /**
+     * 构建 DSL 生成消息（紧凑 Schema 版本，表选择+DSL 合一）
+     * <p>
+     * 与 {@link #buildDslGenerationMessages} 的区别：传入全部表的紧凑 Schema（仅字段名），
+     * 让 LLM 在一次调用中同时完成"表选择"和"DSL 生成"。省去独立的表选择 LLM 调用（~7s），
+     * 总耗时从 ~16s 降到 ~9-10s。
+     * </p>
+     *
+     * @param datasource    目标数据源
+     * @param compactSchema 全部表的紧凑 Schema 文本（由 AqMSchemaBuilder.buildCompactMSchema 生成）
+     * @param question      用户当前问题
+     * @param history       历史对话记录（按时间正序）
+     * @param terminology   业务术语说明，可为空
+     * @param training      训练示例，可为空
+     * @param customPrompt  自定义附加指令，可为空
+     * @return 多轮对话消息列表
+     */
+    public List<Message> buildDslWithCompactSchemaMessages(AqDatasourceDO datasource,
+                                                            String compactSchema,
+                                                            String question,
+                                                            List<AqChatRecordDO> history,
+                                                            String terminology,
+                                                            String training,
+                                                            String customPrompt) {
+        List<Message> messages = new ArrayList<>();
+
+        // 1. SystemMessage: DSL 系统角色设定
+        messages.add(new SystemMessage(getTemplate("dsl-system")));
+
+        // 2. DSL 规则
+        String rulesContent = getTemplate("dsl-rules")
+                .replace("{limit}", String.valueOf(DEFAULT_LIMIT))
+                .replace("{current_time}", LocalDateTime.now().format(DATETIME_FORMATTER));
+        messages.add(new UserMessage(rulesContent));
+
+        // 3. 助手确认理解规则
+        messages.add(new AssistantMessage("Understood. I will generate structured DSL JSON following the schema above."));
+
+        // 4. 紧凑 Schema 注入（全部表，每张表仅一行：表名+注释+字段名列表）
+        messages.add(new UserMessage(compactSchema));
+
+        // 5. 助手确认已读 Schema
+        messages.add(new AssistantMessage(
+                "I have read the schema. I will only reference tables and fields listed above."));
+
+        // 6. 可选：业务术语
+        if (isNotBlank(terminology)) {
+            messages.add(new UserMessage("【Business Terminology】\n" + terminology));
+            messages.add(new AssistantMessage(
+                    "Understood. I will apply the business terminology definitions above."));
+        }
+
+        // 7. 可选：训练示例
+        if (isNotBlank(training)) {
+            messages.add(new UserMessage("【Training Examples】\n" + training));
+            messages.add(new AssistantMessage(
+                    "Understood. I will reference the training examples."));
+        }
+
+        // 8. 可选：自定义指令
+        if (isNotBlank(customPrompt)) {
+            messages.add(new UserMessage("【Additional Instructions】\n" + customPrompt));
+            messages.add(new AssistantMessage(
+                    "Understood. I will follow the additional instructions provided."));
+        }
+
+        // 9. 历史对话记录（交替 User/Assistant）
+        if (history != null && !history.isEmpty()) {
+            for (AqChatRecordDO record : history) {
+                messages.add(new UserMessage(record.getQuestion()));
+                String assistantReply = buildHistoryAssistantReply(record);
+                messages.add(new AssistantMessage(assistantReply));
+            }
+        }
+
+        // 10. 当前用户问题
         messages.add(new UserMessage(question));
 
         return messages;

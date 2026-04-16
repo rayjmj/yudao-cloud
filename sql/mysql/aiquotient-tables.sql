@@ -282,51 +282,7 @@ CREATE TABLE IF NOT EXISTS `aq_embedded_assistant` (
 
 
 -- ============================================
--- 6. 仪表板
--- ============================================
-CREATE TABLE IF NOT EXISTS `aq_dashboard` (
-    `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '编号',
-    `name`            varchar(128) NOT NULL                COMMENT '仪表板名称',
-    `description`     varchar(512) NULL     DEFAULT NULL   COMMENT '描述',
-    `layout_config`   longtext     NULL                    COMMENT '布局配置JSON(组件位置/大小)',
-    `status`          tinyint      NOT NULL DEFAULT 0      COMMENT '状态: 0=草稿 1=已发布',
-    -- 基础字段
-    `creator`         varchar(64)  NULL     DEFAULT ''     COMMENT '创建者',
-    `create_time`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `updater`         varchar(64)  NULL     DEFAULT ''     COMMENT '更新者',
-    `update_time`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`         bit(1)       NOT NULL DEFAULT b'0'   COMMENT '是否删除',
-    `tenant_id`       bigint       NOT NULL DEFAULT 0      COMMENT '租户编号',
-    PRIMARY KEY (`id`) USING BTREE
-) ENGINE=InnoDB COMMENT='智能问数-仪表板';
-
-
-CREATE TABLE IF NOT EXISTS `aq_dashboard_widget` (
-    `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '编号',
-    `dashboard_id`    bigint       NOT NULL                COMMENT '仪表板编号',
-    `record_id`       bigint       NULL     DEFAULT NULL   COMMENT '关联的问答记录编号',
-    `type`            varchar(32)  NOT NULL DEFAULT 'chart' COMMENT '组件类型: chart/text/tab',
-    `title`           varchar(128) NULL     DEFAULT NULL   COMMENT '组件标题',
-    `config`          text         NULL                    COMMENT '组件配置JSON',
-    `position_x`      int          NOT NULL DEFAULT 0      COMMENT 'X坐标',
-    `position_y`      int          NOT NULL DEFAULT 0      COMMENT 'Y坐标',
-    `width`           int          NOT NULL DEFAULT 6      COMMENT '宽度(栅格)',
-    `height`          int          NOT NULL DEFAULT 4      COMMENT '高度(栅格)',
-    `sort`            int          NOT NULL DEFAULT 0      COMMENT '层叠排序',
-    -- 基础字段
-    `creator`         varchar(64)  NULL     DEFAULT ''     COMMENT '创建者',
-    `create_time`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `updater`         varchar(64)  NULL     DEFAULT ''     COMMENT '更新者',
-    `update_time`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted`         bit(1)       NOT NULL DEFAULT b'0'   COMMENT '是否删除',
-    `tenant_id`       bigint       NOT NULL DEFAULT 0      COMMENT '租户编号',
-    PRIMARY KEY (`id`) USING BTREE,
-    INDEX `idx_dashboard_id` (`dashboard_id`) USING BTREE
-) ENGINE=InnoDB COMMENT='智能问数-仪表板组件';
-
-
--- ============================================
--- 7. 系统配置
+-- 6. 系统配置
 -- ============================================
 CREATE TABLE IF NOT EXISTS `aq_setting` (
     `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '编号',
@@ -356,7 +312,7 @@ VALUES
 
 
 -- ============================================
--- 8. 变量 API 管理
+-- 7. 变量管理
 -- ============================================
 CREATE TABLE IF NOT EXISTS `aq_variable` (
     `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '编号',
@@ -382,7 +338,7 @@ CREATE TABLE IF NOT EXISTS `aq_variable` (
 
 
 -- ============================================
--- 9. 虚拟视图
+-- 8. 虚拟视图
 -- ============================================
 CREATE TABLE IF NOT EXISTS `aq_view` (
     `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '编号',

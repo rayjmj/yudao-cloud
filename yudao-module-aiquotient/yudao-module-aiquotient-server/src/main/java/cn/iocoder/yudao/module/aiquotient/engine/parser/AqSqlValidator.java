@@ -68,11 +68,13 @@ public class AqSqlValidator {
      * @return 带 LIMIT 的 SQL
      */
     public String ensureLimit(String sql, int limit, String dbType) {
-        String upperSql = sql.toUpperCase().trim();
+        // 规范化空白字符（换行/制表符 → 空格），确保能正确检测已有的 LIMIT 子句
+        String normalizedUpper = sql.toUpperCase().trim().replaceAll("\\s+", " ");
 
         // 检查是否已有 LIMIT / FETCH / TOP
-        if (upperSql.contains(" LIMIT ") || upperSql.contains("FETCH NEXT")
-                || upperSql.contains("FETCH FIRST") || upperSql.startsWith("SELECT TOP ")) {
+        if (normalizedUpper.contains(" LIMIT ") || normalizedUpper.endsWith(" LIMIT")
+                || normalizedUpper.contains("FETCH NEXT")
+                || normalizedUpper.contains("FETCH FIRST") || normalizedUpper.startsWith("SELECT TOP ")) {
             return sql;
         }
 
@@ -82,7 +84,7 @@ public class AqSqlValidator {
                 return sql + " FETCH NEXT " + limit + " ROWS ONLY";
             case "sqlserver":
                 // SQL Server 需要 ORDER BY 才能用 OFFSET FETCH
-                if (upperSql.contains("ORDER BY")) {
+                if (normalizedUpper.contains("ORDER BY")) {
                     return sql + " OFFSET 0 ROWS FETCH NEXT " + limit + " ROWS ONLY";
                 } else {
                     // 改用 TOP
