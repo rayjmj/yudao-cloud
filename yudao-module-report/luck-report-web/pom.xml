@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>cn.iocoder.cloud</groupId>
+        <artifactId>yudao-module-report</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <artifactId>luck-report-web</artifactId>
+    <packaging>jar</packaging>
+    <name>${project.artifactId}</name>
+    <description>luck-report Web 层（Spring MVC 控制器、过滤器、配置）</description>
+
+    <dependencies>
+        <!-- luck-report 引擎核心 -->
+        <dependency>
+            <groupId>cn.iocoder.cloud</groupId>
+            <artifactId>luck-report-core</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- luck-report 字体 -->
+        <dependency>
+            <groupId>cn.iocoder.cloud</groupId>
+            <artifactId>luck-report-font</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- Spring Boot Web（由 Spring Boot BOM 管理版本） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Spring JDBC -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+
+        <!-- MySQL 驱动（Spring Boot 3 使用 mysql-connector-j） -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Jakarta Servlet API（provided） -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+    </dependencies>
+</project>

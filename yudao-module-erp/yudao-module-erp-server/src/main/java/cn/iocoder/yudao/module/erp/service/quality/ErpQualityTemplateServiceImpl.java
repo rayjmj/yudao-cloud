@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.QUALITY_TEMPL
 @Validated
 public class ErpQualityTemplateServiceImpl implements ErpQualityTemplateService {
 
-    @Resource
+    @Resource(name = "erpQualityTemplateMapper")
     private ErpQualityTemplateMapper templateMapper;
 
     @Resource

@@ -291,3 +291,9 @@ justauth:
 pf4j:
 #  pluginsDir: /tmp/
   pluginsDir: ../plugins
+--- #################### luck-report 报表引擎配置 ####################
+luck-report:
+  # 前端请求路径为 /luck-report-api/**，servletPrefix 与之对齐
+  servletPrefix: report
+  fileStoreDir: ${user.home}/luck-report/files
+  debug: true

@@ -11,6 +11,10 @@
     <modules>
         <module>yudao-module-report-api</module>
         <module>yudao-module-report-server</module>
+        <!-- luck-report 报表引擎（Spring Boot 3 迁移版） -->
+        <module>luck-report-core</module>
+        <module>luck-report-font</module>
+        <module>luck-report-web</module>
     </modules>
     <artifactId>yudao-module-report</artifactId>
     <packaging>pom</packaging>

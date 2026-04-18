@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>cn.iocoder.cloud</groupId>
+        <artifactId>yudao</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <modules>
+        <module>yudao-module-databi-api</module>
+        <module>yudao-module-databi-server</module>
+    </modules>
+
+    <artifactId>yudao-module-databi</artifactId>
+    <packaging>pom</packaging>
+
+    <name>${project.artifactId}</name>
+    <description>
+        databi 模块，提供自建数据可视化 BI 能力：
+        1. 数据源管理：支持 MySQL、PostgreSQL、Oracle、ClickHouse、SQLServer、DM、Doris 等多种数据源
+        2. 数据集管理：SQL 数据集、Excel 数据集、API 数据集、多表关联数据集、跨源数据集
+        3. 图表设计：45+ 种图表类型，支持下钻、联动、同比环比等高级分析
+        4. 仪表盘设计：拖拽式布局，全局筛选、外部参数、草稿/发布版本管理
+        5. 数据大屏：自由定位画布，图层管理，动画配置
+        6. 模板市场：模板导入/导出/分享
+        7. 定时报告：邮件/钉钉/企微/飞书推送
+        8. 数据填报：表单录入、任务管理、写回数据库
+        9. 告警系统：指标阈值监控、多渠道通知、Webhook
+        10. 血缘分析：数据源→数据集→图表→仪表盘全链路追溯
+        11. 行列权限：字段级权限控制与数据脱敏
+        12. 插件系统：SPI 可扩展数据源和图表类型
+        13. 操作审计：全量操作日志记录
+    </description>
+</project>

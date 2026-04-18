@@ -38,7 +38,7 @@ import static cn.iocoder.yudao.module.aiquotient.enums.ErrorCodeConstants.*;
 @Slf4j
 public class AqDatasourceServiceImpl implements AqDatasourceService {
 
-    @Resource
+    @Resource(name = "aqDatasourceMapper")
     private AqDatasourceMapper datasourceMapper;
     @Resource
     private AqTableMapper tableMapper;

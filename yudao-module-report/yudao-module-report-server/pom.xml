@@ -103,6 +103,13 @@
             <artifactId>jimubi-spring-boot3-starter</artifactId>
         </dependency>
 
+        <!-- luck-report 报表引擎（Spring Boot 3 迁移版） -->
+        <dependency>
+            <groupId>cn.iocoder.cloud</groupId>
+            <artifactId>luck-report-web</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
     </dependencies>
     <build>
         <!-- 设置构建的 jar 包名 -->

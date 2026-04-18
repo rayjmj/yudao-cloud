@@ -131,3 +131,14 @@ yudao:
     mock-enable: true
   access-log: # 访问日志的配置项
     enable: false
+
+--- #################### luck-report 报表引擎配置 ####################
+
+luck-report:
+  # 前端请求路径为 /luck-report-api/**，servletPrefix 与之对齐，无需网关重写
+  servletPrefix: luck-report-api
+  # 报表文件存储目录（开发环境）
+  fileStoreDir: ${user.home}/luck-report/files
+  debug: true
+  # 如需将报表定义存储在数据库而非文件系统，打开以下配置：
+  # disableFileProvider: true

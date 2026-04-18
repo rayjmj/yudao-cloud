@@ -33,6 +33,16 @@ public class SecurityConfiguration {
                 // 积木仪表盘
                 registry.requestMatchers("/drag/**").permitAll();
                 registry.requestMatchers("/jimubi/**").permitAll();
+                // luck-report 导出端点（PDF/Word/Excel 通过 window.open 下载，无法携带 Authorization header）
+                // 图片、资源文件也通过 <img src> 直接加载，同理
+                registry.requestMatchers("/report/pdf/**").permitAll()
+                        .requestMatchers("/report/word/**").permitAll()
+                        .requestMatchers("/report/excel/**").permitAll()
+                        .requestMatchers("/report/excel97/**").permitAll()
+                        .requestMatchers("/report/image/**").permitAll()
+                        .requestMatchers("/report/chart/**").permitAll()
+                        .requestMatchers("/report/res/**").permitAll()
+                        .requestMatchers("/report/html/**").permitAll();
             }
 
         };
