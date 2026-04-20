@@ -48,6 +48,7 @@ public class CellParser implements Parser<CellDefinition> {
         parsers.put("slash-value", new SlashValueParser());
         parsers.put("zxing-value", new ZxingValueParser());
         parsers.put("chart-value", new ChartValueParser());
+        parsers.put("subreport-value", new com.luck.report.core.parser.impl.value.SubReportValueParser());
         parsers.put("cell-style", new CellStyleParser());
         parsers.put("link-parameter", new LinkParameterParser());
         parsers.put("condition-property-item", new ConditionParameterItemParser());

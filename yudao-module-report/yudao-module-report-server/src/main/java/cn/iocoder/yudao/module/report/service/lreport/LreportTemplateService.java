@@ -46,13 +46,26 @@ public interface LreportTemplateService {
     /** 回滚到指定版本（将旧版本内容保存为新版本） */
     void rollback(Long templateId, Integer version);
 
+    // -------- 权限校验（供其他 Service 复用） --------
+
+    /**
+     * 检查当前登录用户对指定报表是否拥有所需的最低权限级别。
+     * @param template        报表 DO
+     * @param requiredPermission 最低权限：view / edit / manage
+     * @throws ReportException 无权限时抛出
+     */
+    void checkReportPermission(LreportTemplateDO template, String requiredPermission);
+
     // -------- 权限管理 --------
 
-    /** 查询报表的所有授权 */
-    List<LreportPermissionDO> getPermissions(Long templateId);
+    /** 查询报表的所有授权（含 subjectName 回填） */
+    List<LreportPermissionRespVO> getPermissions(Long templateId);
 
     /** 添加授权 */
     void addPermission(Long templateId, LreportPermAddReqVO reqVO);
+
+    /** 更新权限级别（直接 UPDATE，不删/加，避免唯一键冲突） */
+    void updatePermission(Long templateId, Long permId, String permission);
 
     /** 撤销授权 */
     void removePermission(Long templateId, Long permId);

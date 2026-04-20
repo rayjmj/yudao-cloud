@@ -41,6 +41,12 @@ public class LreportTemplateRespVO {
     @Schema(description = "更新时间")
     private LocalDateTime updateTime;
 
+    @Schema(description = "近7天访问次数")
+    private Long recentViewCount;
+
+    @Schema(description = "文件夹ID（null=根目录）")
+    private Long folderId;
+
     public static LreportTemplateRespVO from(LreportTemplateDO d, String creatorName) {
         LreportTemplateRespVO vo = new LreportTemplateRespVO();
         vo.setId(d.getId());
@@ -53,6 +59,7 @@ public class LreportTemplateRespVO {
         vo.setCreatorName(creatorName);
         vo.setCreateTime(d.getCreateTime());
         vo.setUpdateTime(d.getUpdateTime());
+        vo.setFolderId(d.getFolderId());
         return vo;
     }
 }

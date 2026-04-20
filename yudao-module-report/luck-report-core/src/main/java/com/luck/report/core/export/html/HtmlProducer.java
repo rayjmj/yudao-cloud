@@ -221,6 +221,9 @@ public class HtmlProducer {
                     sb.append("<div style=\"position: relative;width:" + width + "pt;height:" + height + "pt\">");
                     sb.append("<canvas id=\"" + canvasId + "\" style=\"width:" + width + "px !important;height:" + height + "px !important\"></canvas>");
                     sb.append("</div>");
+                } else if (obj instanceof com.luck.report.core.build.SubReportData) {
+                    // 子报表：直接输出渲染好的 HTML，不转义
+                    sb.append(((com.luck.report.core.build.SubReportData) obj).getHtml());
                 } else {
                     String text = obj.toString();
                     text = StringEscapeUtils.escapeHtml4(text);

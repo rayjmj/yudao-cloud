@@ -15,6 +15,7 @@
  ******************************************************************************/
 package com.luck.report.core.export;
 
+import com.luck.report.core.build.SubReportRenderHolder;
 import com.luck.report.core.build.paging.Page;
 import com.luck.report.core.cache.CacheUtils;
 import com.luck.report.core.chart.ChartData;
@@ -44,24 +45,43 @@ public class ExportManagerImpl implements ExportManager {
 
     @Override
     public HtmlReport exportHtml(String file, String contextPath, Map<String, Object> parameters) {
-        ReportDefinition reportDefinition = reportRender.getReportDefinition(file);
-        Report report = reportRender.render(reportDefinition, parameters);
-        Map<String, ChartData> chartMap = report.getContext().getChartDataMap();
-        if (chartMap.size() > 0) {
-            CacheUtils.storeChartDataMap(chartMap);
+        boolean isTopLevel = SubReportRenderHolder.getRenderer() == null;
+        if (isTopLevel) {
+            // 顶层渲染：初始化 ThreadLocal（含缓存 + 深度计数器）
+            SubReportRenderHolder.init((childPath, childParams) -> {
+                try {
+                    HtmlReport sub = exportHtml(childPath, contextPath, childParams);
+                    return sub.getContent();
+                } catch (Exception e) {
+                    return "<!-- subreport render error: " + e.getMessage() + " -->";
+                }
+            });
         }
-        HtmlReport htmlReport = new HtmlReport();
-        String content = htmlProducer.produce(report);
-        htmlReport.setContent(content);
-        if (reportDefinition.getPaper().isColumnEnabled()) {
-            htmlReport.setColumn(reportDefinition.getPaper().getColumnCount());
+        try {
+            ReportDefinition reportDefinition = reportRender.getReportDefinition(file);
+            Report report = reportRender.render(reportDefinition, parameters);
+            Map<String, ChartData> chartMap = report.getContext().getChartDataMap();
+            if (chartMap.size() > 0) {
+                CacheUtils.storeChartDataMap(chartMap);
+            }
+            HtmlReport htmlReport = new HtmlReport();
+            String content = htmlProducer.produce(report);
+            htmlReport.setContent(content);
+            if (reportDefinition.getPaper().isColumnEnabled()) {
+                htmlReport.setColumn(reportDefinition.getPaper().getColumnCount());
+            }
+            htmlReport.setStyle(reportDefinition.getStyle());
+            htmlReport.setSearchForm(reportDefinition.buildSearchForm());
+            htmlReport.setReportAlign(report.getPaper().getHtmlReportAlign().name());
+            htmlReport.setChartDatas(report.getContext().getChartDataMap().values());
+            htmlReport.setHtmlIntervalRefreshValue(report.getPaper().getHtmlIntervalRefreshValue());
+            return htmlReport;
+        } finally {
+            if (isTopLevel) {
+                // 顶层渲染结束：清理 ThreadLocal，防止内存泄漏
+                SubReportRenderHolder.clear();
+            }
         }
-        htmlReport.setStyle(reportDefinition.getStyle());
-        htmlReport.setSearchForm(reportDefinition.buildSearchForm());
-        htmlReport.setReportAlign(report.getPaper().getHtmlReportAlign().name());
-        htmlReport.setChartDatas(report.getContext().getChartDataMap().values());
-        htmlReport.setHtmlIntervalRefreshValue(report.getPaper().getHtmlIntervalRefreshValue());
-        return htmlReport;
     }
 
     @Override

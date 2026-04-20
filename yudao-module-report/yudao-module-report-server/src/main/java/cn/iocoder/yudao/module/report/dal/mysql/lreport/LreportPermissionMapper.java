@@ -4,9 +4,11 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportPermissionDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 import java.util.List;
@@ -81,4 +83,19 @@ public interface LreportPermissionMapper extends BaseMapperX<LreportPermissionDO
         delete(new LambdaQueryWrapperX<LreportPermissionDO>()
                 .eq(LreportPermissionDO::getTemplateId, templateId));
     }
+
+    /**
+     * 物理删除相同 (templateId, subjectType, subjectId) 的已软删除记录。
+     * 用于在软删当前记录前，清理掉历史软删记录，防止唯一键 uk_template_subject 冲突。
+     */
+    @Delete("DELETE FROM lreport_permission " +
+            "WHERE template_id = #{templateId} AND subject_type = #{subjectType} AND subject_id = #{subjectId} " +
+            "AND deleted = 1")
+    void physicalDeleteSoftDeleted(@Param("templateId") Long templateId,
+                                   @Param("subjectType") String subjectType,
+                                   @Param("subjectId") Long subjectId);
+
+    /** 直接更新权限级别（不走删/加流程，避免唯一键冲突） */
+    @Update("UPDATE lreport_permission SET permission = #{permission} WHERE id = #{id} AND deleted = 0")
+    int updatePermission(@Param("id") Long id, @Param("permission") String permission);
 }

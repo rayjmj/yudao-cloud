@@ -38,6 +38,9 @@ public class LreportTemplateController {
     @Resource
     private AdminUserApi adminUserApi;
 
+    @Resource
+    private cn.iocoder.yudao.module.report.dal.mysql.lreport.LreportAccessLogMapper accessLogMapper;
+
     // ===================== 报表列表 =====================
 
     @GetMapping("/list")
@@ -67,9 +70,32 @@ public class LreportTemplateController {
                 Long uid = Long.parseLong(d.getCreator());
                 creatorName = nameMap.getOrDefault(uid, d.getCreator());
             } catch (Exception ignored) {}
-            return LreportTemplateRespVO.from(d, creatorName);
+            LreportTemplateRespVO vo = LreportTemplateRespVO.from(d, creatorName);
+            try { vo.setRecentViewCount(accessLogMapper.countRecentAccess(d.getId(), 7)); }
+            catch (Exception ignored) {}
+            return vo;
         }).collect(Collectors.toList());
         return success(result);
+    }
+
+    @PostMapping("/{id}/access-log")
+    @Operation(summary = "记录报表访问日志（预览时前端调用）")
+    @Parameter(name = "id", description = "报表ID", required = true)
+    @PreAuthorize("@ss.hasPermission('databi:lreport:query')")
+    public CommonResult<Boolean> logAccess(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "preview") String accessType) {
+        try {
+            cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportAccessLogDO log =
+                cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportAccessLogDO.builder()
+                    .templateId(id)
+                    .userId(cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId())
+                    .accessType(accessType)
+                    .accessTime(java.time.LocalDateTime.now())
+                    .build();
+            accessLogMapper.insert(log);
+        } catch (Exception ignored) {}
+        return success(true);
     }
 
     // ===================== 删除 =====================
@@ -120,10 +146,10 @@ public class LreportTemplateController {
     // ===================== 权限管理 =====================
 
     @GetMapping("/{id}/permissions")
-    @Operation(summary = "查询报表权限列表")
+    @Operation(summary = "查询报表权限列表（含授权对象名称）")
     @Parameter(name = "id", description = "报表ID", required = true)
     @PreAuthorize("@ss.hasPermission('databi:lreport:query')")
-    public CommonResult<List<LreportPermissionDO>> getPermissions(@PathVariable Long id) {
+    public CommonResult<List<LreportPermissionRespVO>> getPermissions(@PathVariable Long id) {
         return success(lreportTemplateService.getPermissions(id));
     }
 
@@ -135,6 +161,17 @@ public class LreportTemplateController {
             @PathVariable Long id,
             @Valid @RequestBody LreportPermAddReqVO reqVO) {
         lreportTemplateService.addPermission(id, reqVO);
+        return success(true);
+    }
+
+    @PutMapping("/{id}/permissions/{permId}")
+    @Operation(summary = "更新报表权限级别")
+    @PreAuthorize("@ss.hasPermission('databi:lreport:design')")
+    public CommonResult<Boolean> updatePermission(
+            @PathVariable Long id,
+            @PathVariable Long permId,
+            @RequestParam String permission) {
+        lreportTemplateService.updatePermission(id, permId, permission);
         return success(true);
     }
 

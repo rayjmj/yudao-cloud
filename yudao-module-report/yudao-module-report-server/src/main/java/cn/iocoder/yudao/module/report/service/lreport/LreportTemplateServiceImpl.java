@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.service.lreport;
 
 import cn.iocoder.yudao.module.report.controller.admin.lreport.vo.LreportListReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.lreport.vo.LreportPermAddReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.lreport.vo.LreportPermissionRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.lreport.vo.LreportRollbackReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportPermissionDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportTemplateDO;
@@ -9,6 +10,10 @@ import cn.iocoder.yudao.module.report.dal.dataobject.lreport.LreportTemplateVers
 import cn.iocoder.yudao.module.report.dal.mysql.lreport.LreportPermissionMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.lreport.LreportTemplateMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.lreport.LreportTemplateVersionMapper;
+import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.luck.report.core.exception.ReportException;
 import com.luck.report.core.provider.report.file.FileReportProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -55,11 +60,26 @@ public class LreportTemplateServiceImpl implements LreportTemplateService {
     @Resource private LreportTemplateVersionMapper versionMapper;
     @Resource private LreportPermissionMapper      permissionMapper;
     @Resource private FileReportProvider           fileReportProvider;
+    @Resource private AdminUserApi                 adminUserApi;
+    @Resource private DeptApi                      deptApi;
 
     // ===================== DbReportProvider 调用 =====================
 
     @Override
     public InputStream loadReport(String path) {
+        // 支持历史版本预览路径格式：dbv:{templateId}:{version}
+        if (path != null && path.startsWith("dbv:")) {
+            String[] parts = path.split(":");
+            if (parts.length == 3) {
+                Long templateId = Long.parseLong(parts[1]);
+                Integer version  = Integer.parseInt(parts[2]);
+                LreportTemplateDO template = templateMapper.selectById(templateId);
+                if (template != null) checkPermission(template, PERMISSION_VIEW);
+                LreportTemplateVersionDO ver = versionMapper.selectByTemplateIdAndVersion(templateId, version);
+                if (ver == null) throw new ReportException("版本不存在: v" + version);
+                return new ByteArrayInputStream(ver.getContent().getBytes(StandardCharsets.UTF_8));
+            }
+        }
         LreportTemplateDO template = getByPathOrThrow(path);
         checkPermission(template, PERMISSION_VIEW);
         return new ByteArrayInputStream(template.getContent().getBytes(StandardCharsets.UTF_8));
@@ -198,11 +218,46 @@ public class LreportTemplateServiceImpl implements LreportTemplateService {
     // -------- 权限管理 --------
 
     @Override
-    public List<LreportPermissionDO> getPermissions(Long templateId) {
+    public List<LreportPermissionRespVO> getPermissions(Long templateId) {
         LreportTemplateDO template = templateMapper.selectById(templateId);
         if (template == null) throw new ReportException("报表不存在");
         checkPermission(template, PERMISSION_MANAGE);
-        return permissionMapper.selectByTemplateId(templateId);
+        List<LreportPermissionDO> list = permissionMapper.selectByTemplateId(templateId);
+        if (list.isEmpty()) return Collections.emptyList();
+
+        // 按类型分组，批量查询名称
+        Set<Long> userIds = new HashSet<>(), roleIds = new HashSet<>(), deptIds = new HashSet<>();
+        for (LreportPermissionDO p : list) {
+            if ("user".equals(p.getSubjectType()))      userIds.add(p.getSubjectId());
+            else if ("role".equals(p.getSubjectType())) roleIds.add(p.getSubjectId());
+            else if ("dept".equals(p.getSubjectType())) deptIds.add(p.getSubjectId());
+        }
+        Map<Long, String> nameMap = new HashMap<>();
+        try {
+            if (!userIds.isEmpty()) {
+                adminUserApi.getUserMap(userIds).forEach((id, u) ->
+                        nameMap.put(id, u.getNickname()));
+            }
+            // RoleApi 暂不提供查名接口，角色名留空，前端搜索时已显示名称
+            if (!deptIds.isEmpty()) {
+                deptApi.getDeptMap(deptIds).forEach((id, d) ->
+                        nameMap.put(id, d.getName()));
+            }
+        } catch (Exception e) {
+            log.warn("[getPermissions] 查询授权对象名称失败，忽略", e);
+        }
+
+        return list.stream().map(p -> {
+            LreportPermissionRespVO vo = new LreportPermissionRespVO();
+            // 复制所有字段
+            vo.setId(p.getId());
+            vo.setTemplateId(p.getTemplateId());
+            vo.setSubjectType(p.getSubjectType());
+            vo.setSubjectId(p.getSubjectId());
+            vo.setPermission(p.getPermission());
+            vo.setSubjectName(nameMap.getOrDefault(p.getSubjectId(), ""));
+            return vo;
+        }).collect(java.util.stream.Collectors.toList());
     }
 
     @Override
@@ -221,10 +276,25 @@ public class LreportTemplateServiceImpl implements LreportTemplateService {
     }
 
     @Override
+    public void updatePermission(Long templateId, Long permId, String permission) {
+        LreportTemplateDO template = templateMapper.selectById(templateId);
+        if (template == null) throw new ReportException("报表不存在");
+        checkPermission(template, PERMISSION_MANAGE);
+        permissionMapper.updatePermission(permId, permission);
+    }
+
+    @Override
     public void removePermission(Long templateId, Long permId) {
         LreportTemplateDO template = templateMapper.selectById(templateId);
         if (template == null) throw new ReportException("报表不存在");
         checkPermission(template, PERMISSION_MANAGE);
+        // 先物理删除同 (templateId, subjectType, subjectId) 的历史软删记录
+        // 避免 uk_template_subject 唯一键冲突
+        LreportPermissionDO perm = permissionMapper.selectById(permId);
+        if (perm != null) {
+            permissionMapper.physicalDeleteSoftDeleted(
+                    perm.getTemplateId(), perm.getSubjectType(), perm.getSubjectId());
+        }
         permissionMapper.deleteById(permId);
     }
 
@@ -257,6 +327,12 @@ public class LreportTemplateServiceImpl implements LreportTemplateService {
         LreportTemplateDO template = templateMapper.selectByPath(path);
         if (template == null) throw new ReportException("报表文件不存在：" + path);
         return template;
+    }
+
+    /** 暴露给其他 Service 使用的公开权限校验入口 */
+    @Override
+    public void checkReportPermission(LreportTemplateDO template, String requiredPermission) {
+        checkPermission(template, requiredPermission);
     }
 
     /**
