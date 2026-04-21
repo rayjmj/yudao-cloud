@@ -26,7 +26,6 @@
         <module>yudao-module-erp</module>
         <module>yudao-module-ai</module>
         <module>yudao-module-aiquotient</module>
-        <module>yudao-module-databi</module>
 <!--        <module>yudao-module-iot</module>-->
     </modules>
 

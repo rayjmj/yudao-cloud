@@ -231,13 +231,6 @@ spring:
                 - Path=/admin-api/aiquotient/**
               filters:
                 - RewritePath=/admin-api/aiquotient/v3/api-docs, /v3/api-docs # 配置，保证转发到 /v3/api-docs
-            ## databi-server 服务
-            - id: databi-admin-api # 路由的编号
-              uri: grayLb://databi-server
-              predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
-                - Path=/admin-api/databi/**
-              filters:
-                - RewritePath=/admin-api/databi/v3/api-docs, /v3/api-docs # 配置，保证转发到 /v3/api-docs
           x-forwarded:
             prefix-enabled: false # 避免 Swagger 重复带上额外的 /admin-api/system 前缀
 
@@ -298,9 +291,6 @@ knife4j:
       - name: aiquotient-server
         service-name: aiquotient-server
         url: /admin-api/aiquotient/v3/api-docs
-      - name: databi-server
-        service-name: databi-server
-        url: /admin-api/databi/v3/api-docs
 
 --- #################### 云效相关配置 ####################
 
