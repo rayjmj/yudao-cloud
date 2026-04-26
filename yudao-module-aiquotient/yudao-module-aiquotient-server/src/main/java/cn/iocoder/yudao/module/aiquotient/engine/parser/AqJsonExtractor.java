@@ -87,6 +87,19 @@ public class AqJsonExtractor {
             dsl.setBrief(node.path("brief").asText(null));
             dsl.setLimit(node.path("limit").isNumber() ? node.path("limit").asInt() : null);
 
+            // Clarify（澄清选项）
+            JsonNode clarifyNode = node.path("clarify");
+            if (!clarifyNode.isMissingNode() && !clarifyNode.isNull()) {
+                AqDslSpec.ClarifySpec clarify = new AqDslSpec.ClarifySpec();
+                clarify.setQuestion(clarifyNode.path("question").asText(null));
+                JsonNode optionsNode = clarifyNode.path("options");
+                if (optionsNode.isArray()) {
+                    List<String> options = OBJECT_MAPPER.convertValue(optionsNode, new TypeReference<>() {});
+                    clarify.setOptions(options);
+                }
+                dsl.setClarify(clarify);
+            }
+
             // JOINs
             JsonNode joinsNode = node.path("joins");
             if (joinsNode.isArray() && !joinsNode.isEmpty()) {

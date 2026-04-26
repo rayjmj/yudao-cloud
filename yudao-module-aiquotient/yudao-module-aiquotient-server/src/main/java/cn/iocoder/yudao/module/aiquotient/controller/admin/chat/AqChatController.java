@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -115,7 +116,10 @@ public class AqChatController {
 
     @GetMapping("/record/page")
     @Operation(summary = "获得聊天记录分页")
+    @PreAuthorize("@ss.hasPermission('ai:aq-chat:query')")
     public CommonResult<PageResult<AqChatRecordDO>> getChatRecordPage(@Valid AqChatRecordPageReqVO pageReqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        pageReqVO.setUserId(userId);
         PageResult<AqChatRecordDO> pageResult = chatRecordMapper.selectPage(pageReqVO);
         return success(pageResult);
     }
@@ -165,7 +169,21 @@ public class AqChatController {
 
     @GetMapping("/log/page")
     @Operation(summary = "获得审计日志分页")
+    @PreAuthorize("@ss.hasPermission('ai:aq-chat:query')")
     public CommonResult<PageResult<AqChatLogDO>> getChatLogPage(@Valid AqChatLogPageReqVO pageReqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        // 非管理员只能查自己的会话日志：先验证 chatId 归属
+        if (pageReqVO.getChatId() != null) {
+            chatService.validateChatBelongsToUser(pageReqVO.getChatId(), userId);
+        } else {
+            // 未指定 chatId 时，限定只返回当前用户的记录（通过 recordId 关联校验）
+            if (pageReqVO.getRecordId() != null) {
+                AqChatRecordDO record = chatRecordMapper.selectById(pageReqVO.getRecordId());
+                if (record != null) {
+                    chatService.validateChatBelongsToUser(record.getChatId(), userId);
+                }
+            }
+        }
         PageResult<AqChatLogDO> pageResult = chatLogMapper.selectPage(pageReqVO);
         return success(pageResult);
     }

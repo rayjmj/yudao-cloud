@@ -26,4 +26,7 @@ public class AiChatMessagePageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
+    @Schema(description = "用户反馈：1=点赞，-1=点踩", example = "-1")
+    private Integer feedback;
+
 }

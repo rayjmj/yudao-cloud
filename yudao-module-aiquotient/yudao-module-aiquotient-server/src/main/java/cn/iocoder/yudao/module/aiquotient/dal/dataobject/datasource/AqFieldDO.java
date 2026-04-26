@@ -34,5 +34,7 @@ public class AqFieldDO extends BaseDO {
     private String customComment;
     /** 是否启用(列权限) */
     private Boolean checked;
+    /** 枚举值说明（如：0=启用,1=禁用），辅助 AI 理解字段含义 */
+    private String enumValues;
 
 }

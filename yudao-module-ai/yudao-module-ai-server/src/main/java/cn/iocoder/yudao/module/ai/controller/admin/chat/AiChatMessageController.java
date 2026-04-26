@@ -127,6 +127,16 @@ public class AiChatMessageController {
         return success(true);
     }
 
+    @Operation(summary = "消息反馈（点赞/点踩）")
+    @PutMapping("/feedback")
+    @Parameter(name = "id", required = true, description = "消息编号", example = "1024")
+    @Parameter(name = "feedback", required = true, description = "反馈：1=点赞，-1=点踩，0=取消", example = "1")
+    public CommonResult<Boolean> feedbackChatMessage(@RequestParam("id") Long id,
+                                                      @RequestParam("feedback") Integer feedback) {
+        chatMessageService.feedbackChatMessage(id, feedback, getLoginUserId());
+        return success(true);
+    }
+
     // ========== 对话管理 ==========
 
     @GetMapping("/page")

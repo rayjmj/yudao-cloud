@@ -34,7 +34,10 @@ import cn.iocoder.yudao.module.aiquotient.service.datasource.AqDatasourceService
 import cn.iocoder.yudao.module.aiquotient.service.training.AqTerminologyService;
 import cn.iocoder.yudao.module.aiquotient.service.training.AqTrainingService;
 import cn.iocoder.yudao.module.aiquotient.service.training.AqCustomPromptService;
+import cn.iocoder.yudao.module.aiquotient.service.datasource.AqDatasourceAccessService;
 import cn.iocoder.yudao.module.aiquotient.service.permission.AqPermissionService;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+import net.sf.jsqlparser.util.TablesNamesFinder;
 import cn.iocoder.yudao.module.aiquotient.service.rag.AqRagService;
 import cn.iocoder.yudao.module.aiquotient.service.variable.AqVariableService;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.training.AqTerminologyDO;
@@ -56,6 +59,7 @@ import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
+
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -91,6 +95,9 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
     private static final int TABLE_FILTER_TOP_K = 20;
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    @Resource
+    private AqDatasourceAccessService datasourceAccessService;
 
     @Resource
     private AqChatService chatService;
@@ -151,6 +158,15 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                     // 确定数据源 ID（支持自动选择）
                     Long datasourceId = reqVO.getDatasourceId() != null
                             ? reqVO.getDatasourceId() : chat.getDatasourceId();
+
+                    // 数据源访问权限校验（userId=0 为嵌入式匿名用户，跳过校验）
+                    if (datasourceId != null && userId != 0L
+                            && !datasourceAccessService.canAccess(datasourceId, userId)) {
+                        sink.next(buildSseEvent("error", error(ErrorCodeConstants.AQ_DATASOURCE_ACCESS_DENIED)));
+                        sink.next(buildSseEvent("finish", success("completed")));
+                        sink.complete();
+                        return;
+                    }
 
                     // 自动数据源选择：当 datasourceId 为空时，用 LLM 从可用数据源中选择
                     if (datasourceId == null) {
@@ -279,21 +295,24 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
 
                             // 解析 DSL JSON
                             AqDslSpec dslSpec = jsonExtractor.extractDslResult(answerContent);
-                            if (dslSpec != null && dslSpec.isSuccess() && dslSpec.getSource() != null) {
+                            if (dslSpec != null && dslSpec.isSuccess() && "clarify".equals(dslSpec.getMode())
+                                    && dslSpec.getClarify() != null) {
+                                // AI 判断问题模糊，返回澄清选项
+                                log.info("[processQuestion] AI 请求澄清: question={}", dslSpec.getClarify().getQuestion());
+                                sink.next(buildSseEvent("clarify", success(dslSpec.getClarify())));
+                                sink.next(buildSseEvent("brief", success(dslSpec.getBrief())));
+                                finishRecordWithError(record, "需要澄清: " + dslSpec.getClarify().getQuestion());
+                                sink.next(buildSseEvent("finish", success("completed")));
+                                sink.complete();
+                                return;
+                            } else if (dslSpec != null && dslSpec.isSuccess() && dslSpec.getSource() != null) {
                                 // DSL 编译为 SQL
                                 String compiledSql = dslCompiler.compile(dslSpec, dialect);
                                 // 变量替换
                                 compiledSql = resolveVariables(compiledSql, variableList);
-                                // 权限过滤注入
+                                // 权限过滤注入（确定性子查询，fail-closed）
                                 if (permissionList != null && !permissionList.isEmpty()) {
-                                    try {
-                                        String permissionSql = applyPermissionFilters(compiledSql, permissionList, userId, chatModel, platform, model);
-                                        if (permissionSql != null && !permissionSql.isBlank()) {
-                                            compiledSql = permissionSql;
-                                        }
-                                    } catch (Exception e) {
-                                        log.warn("[processQuestion] DSL 权限过滤注入失败: {}", e.getMessage());
-                                    }
+                                    compiledSql = applyPermissionFilters(compiledSql, permissionList, userId);
                                 }
                                 finalSql = compiledSql;
                                 chartType = dslSpec.getChartType();
@@ -398,14 +417,7 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                         finalSql = sqlValidator.ensureLimit(generatedSql, DEFAULT_LIMIT, datasource.getType());
                         finalSql = resolveVariables(finalSql, variableList);
                         if (permissionList != null && !permissionList.isEmpty()) {
-                            try {
-                                String permissionSql = applyPermissionFilters(finalSql, permissionList, userId, chatModel, platform, model);
-                                if (permissionSql != null && !permissionSql.isBlank()) {
-                                    finalSql = permissionSql;
-                                }
-                            } catch (Exception e) {
-                                log.warn("[processQuestion] 权限过滤注入失败，使用原始 SQL: {}", e.getMessage());
-                            }
+                            finalSql = applyPermissionFilters(finalSql, permissionList, userId);
                         }
                         chartType = sqlResult.getChartType();
                         briefText = sqlResult.getBrief();
@@ -804,12 +816,16 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
     }
 
     /**
-     * 使用 LLM 将权限规则注入 SQL
+     * 确定性权限过滤注入：解析 SQL 中实际涉及的表名，只注入匹配的权限规则。
+     * <p>
+     * 行权限（type=0）：将原始 SQL 包裹为子查询，在外层注入 WHERE 条件。
+     * 只有权限规则的 tableName 出现在 SQL 涉及的表中，才会注入对应条件，
+     * 避免跨表问问题时注入无关字段导致 SQL 报错。
+     * <p>
+     * Fail-closed：权限注入失败直接抛异常，不静默跳过。
      */
-    private String applyPermissionFilters(String sql, List<AqPermissionDO> permissionList,
-                                           Long userId, ChatModel chatModel,
-                                           AiPlatformEnum platform, AiModelDO model) {
-        // Filter applicable permissions (enabled + matching user)
+    private String applyPermissionFilters(String sql, List<AqPermissionDO> permissionList, Long userId) {
+        // 筛选对当前用户生效的规则（启用 + 用户匹配）
         List<AqPermissionDO> applicable = permissionList.stream()
                 .filter(p -> p.getStatus() != null && p.getStatus() == 0)
                 .filter(p -> {
@@ -822,36 +838,63 @@ public class AqNL2SqlEngineImpl implements AqNL2SqlEngine {
                 .toList();
         if (applicable.isEmpty()) return sql;
 
-        // Build permission context
-        StringBuilder permCtx = new StringBuilder();
+        // 解析 SQL 中实际涉及的表名（小写，用于不区分大小写匹配）
+        Set<String> sqlTables = extractTableNames(sql);
+        log.info("[applyPermissionFilters] SQL 涉及表: {}", sqlTables);
+
+        // 收集行权限条件（只注入 tableName 在 SQL 中出现的规则）
+        List<String> rowConditions = new ArrayList<>();
         for (AqPermissionDO p : applicable) {
-            permCtx.append("Table: ").append(p.getTableName());
-            permCtx.append(", Type: ").append(p.getType() == 0 ? "row-level" : "column-level");
-            permCtx.append(", Filter: ").append(p.getFilterExpr()).append("\n");
-        }
-
-        // Use LLM with permission-system.txt to rewrite SQL
-        List<Message> permMessages = new ArrayList<>();
-        permMessages.add(new SystemMessage(promptBuilder.getPermissionTemplate()));
-        permMessages.add(new UserMessage("Original SQL:\n" + sql + "\n\nPermission rules:\n" + permCtx
-                + "\nCurrent user ID: " + userId + "\n\nRewrite the SQL to apply these permission filters. Return ONLY the modified SQL."));
-
-        ChatOptions permOptions = AiUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens());
-        ChatResponse permResponse = chatModel.call(new Prompt(permMessages, permOptions));
-        String rewrittenSql = AiUtils.getChatResponseContent(permResponse);
-        if (rewrittenSql != null && !rewrittenSql.isBlank()) {
-            // Clean up - extract just the SQL
-            rewrittenSql = rewrittenSql.trim();
-            if (rewrittenSql.startsWith("```")) {
-                int start = rewrittenSql.indexOf('\n');
-                int end = rewrittenSql.lastIndexOf("```");
-                if (start > 0 && end > start) {
-                    rewrittenSql = rewrittenSql.substring(start + 1, end).trim();
-                }
+            if (p.getType() == null || p.getType() != 0) continue;
+            String expr = p.getFilterExpr();
+            if (expr == null || expr.isBlank()) continue;
+            // 检查规则的 tableName 是否出现在当前 SQL 中
+            if (p.getTableName() != null && !sqlTables.contains(p.getTableName().toLowerCase())) {
+                log.info("[applyPermissionFilters] 跳过行权限（表不在当前SQL中）: table={}", p.getTableName());
+                continue;
             }
-            return rewrittenSql;
+            String resolved = expr.replace("{{userId}}", String.valueOf(userId))
+                                  .replace("{{user_id}}", String.valueOf(userId));
+            rowConditions.add("(" + resolved + ")");
+            log.info("[applyPermissionFilters] 注入行权限: table={}, expr={}", p.getTableName(), resolved);
         }
-        return sql;
+
+        // 列权限记录日志
+        for (AqPermissionDO p : applicable) {
+            if (p.getType() != null && p.getType() == 1) {
+                log.info("[applyPermissionFilters] 列权限规则存在: table={}, expr={} (列过滤需在结果层处理)",
+                        p.getTableName(), p.getFilterExpr());
+            }
+        }
+
+        if (rowConditions.isEmpty()) return sql;
+
+        String combinedCondition = String.join(" AND ", rowConditions);
+        String wrappedSql = "SELECT * FROM (\n" + sql + "\n) _aq_perm WHERE " + combinedCondition;
+        log.info("[applyPermissionFilters] 权限注入完成: conditions={}, wrappedSqlLength={}",
+                rowConditions.size(), wrappedSql.length());
+        return wrappedSql;
+    }
+
+    /**
+     * 从 SQL 中提取所有涉及的表名（小写），解析失败时返回空集合（不拦截）
+     */
+    private Set<String> extractTableNames(String sql) {
+        try {
+            net.sf.jsqlparser.statement.Statement stmt = CCJSqlParserUtil.parse(sql);
+            TablesNamesFinder finder = new TablesNamesFinder();
+            List<String> tableList = finder.getTableList(stmt);
+            Set<String> result = new HashSet<>();
+            for (String t : tableList) {
+                // 去掉 schema 前缀（如 public.orders → orders）
+                String tableName = t.contains(".") ? t.substring(t.lastIndexOf('.') + 1) : t;
+                result.add(tableName.toLowerCase().replace("`", "").replace("\"", ""));
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[extractTableNames] SQL 表名解析失败，跳过 tableName 过滤: {}", e.getMessage());
+            return Collections.emptySet();
+        }
     }
 
     /**

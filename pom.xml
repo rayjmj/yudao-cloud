@@ -26,6 +26,7 @@
         <module>yudao-module-erp</module>
         <module>yudao-module-ai</module>
         <module>yudao-module-aiquotient</module>
+        <module>yudao-module-mes</module>
 <!--        <module>yudao-module-iot</module>-->
     </modules>
 

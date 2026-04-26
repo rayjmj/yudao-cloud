@@ -62,8 +62,6 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Resource
     private ErpAccountService accountService;
     @Resource
-    private cn.iocoder.yudao.module.erp.service.production.ErpWorkOrderService workOrderService;
-    @Resource
     private ErpPurchaseRequirementService purchaseRequirementService;
     @Resource
     private cn.iocoder.yudao.module.erp.service.stock.ErpStockService stockService;
@@ -213,8 +211,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             }
 
             if (product.getProcurementType() != null && product.getProcurementType() == 1) {
-                // 自产品 → 库存不足时创建生产工单
-                workOrderService.createWorkOrderFromSaleOrder(saleOrderId, item.getProductId(), shortageQty);
+                // 自产品 → 库存不足时创建生产工单 TODO
             } else {
                 // 外采品（默认）→ 库存不足时创建采购需求
                 purchaseRequirementService.createFromSaleOrder(saleOrderId, item.getProductId(), shortageQty);

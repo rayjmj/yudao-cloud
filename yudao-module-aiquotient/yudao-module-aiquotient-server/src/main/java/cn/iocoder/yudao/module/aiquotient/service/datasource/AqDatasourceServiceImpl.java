@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqDatas
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.AqTableCheckedUpdateReqVO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqDatasourceDO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqFieldDO;
+
+import java.util.Collections;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqTableDO;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqDatasourceMapper;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqFieldMapper;
@@ -128,6 +130,12 @@ public class AqDatasourceServiceImpl implements AqDatasourceService {
     @Override
     public List<AqDatasourceDO> getDatasourceList() {
         return datasourceMapper.selectList();
+    }
+
+    @Override
+    public List<AqDatasourceDO> getDatasourceListByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        return datasourceMapper.selectBatchIds(ids);
     }
 
     @Override

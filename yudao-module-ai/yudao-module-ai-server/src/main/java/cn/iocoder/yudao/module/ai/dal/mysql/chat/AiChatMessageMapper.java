@@ -52,6 +52,7 @@ public interface AiChatMessageMapper extends BaseMapperX<AiChatMessageDO> {
                 .eqIfPresent(AiChatMessageDO::getConversationId, pageReqVO.getConversationId())
                 .eqIfPresent(AiChatMessageDO::getUserId, pageReqVO.getUserId())
                 .likeIfPresent(AiChatMessageDO::getContent, pageReqVO.getContent())
+                .eqIfPresent(AiChatMessageDO::getFeedback, pageReqVO.getFeedback())
                 .betweenIfPresent(AiChatMessageDO::getCreateTime, pageReqVO.getCreateTime())
                 .orderByDesc(AiChatMessageDO::getId));
     }

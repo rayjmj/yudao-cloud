@@ -68,6 +68,8 @@ public interface AqDatasourceService {
      */
     List<AqDatasourceDO> getDatasourceList();
 
+    List<AqDatasourceDO> getDatasourceListByIds(List<Long> ids);
+
     /**
      * 测试数据源连接（通过连接信息）
      *

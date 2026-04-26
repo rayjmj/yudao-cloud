@@ -22,7 +22,6 @@ DELETE FROM `system_menu` WHERE `name` = '价格管理' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '学术营销' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '售后质量' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '佣金激励' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '生产管理' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '人事管理' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = 'OA行政' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '学术活动' AND `deleted` = 0;
@@ -48,12 +47,6 @@ DELETE FROM `system_menu` WHERE `name` = '开票申请删除' AND `deleted` = 0;
 -- 注意：不要删除 SHR（path=/hr）一级菜单，人事管理和 OA 行政挂在其下
 
 -- 清理菜单
-DELETE FROM `system_menu` WHERE `name` = 'BOM修改' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = 'BOM创建' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = 'BOM删除' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = 'BOM导出' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = 'BOM查询' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = 'BOM物料清单' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = 'UDI追溯创建' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = 'UDI追溯删除' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = 'UDI追溯导出' AND `deleted` = 0;
@@ -117,10 +110,6 @@ DELETE FROM `system_menu` WHERE `name` = '客户科室删除' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '客户科室更新' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '客户科室查询' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '客户科室管理' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '工单修改' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '工单创建' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '工单导出' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '工单查询' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '库位创建' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '库位删除' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '库位导出' AND `deleted` = 0;
@@ -153,7 +142,6 @@ DELETE FROM `system_menu` WHERE `name` = '注册证删除' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '注册证导出' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '注册证更新' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '注册证查询' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '生产工单' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '用印管理' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '用印管理创建' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '用印管理删除' AND `deleted` = 0;
@@ -235,11 +223,6 @@ DELETE FROM `system_menu` WHERE `name` = '项目报备删除' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '项目报备导出' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '项目报备更新' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '项目报备查询' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '领料修改' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '领料出库' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '领料创建' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '领料导出' AND `deleted` = 0;
-DELETE FROM `system_menu` WHERE `name` = '领料查询' AND `deleted` = 0;
 
 DELETE FROM `system_menu` WHERE `name` = '会计期间' AND `deleted` = 0;
 DELETE FROM `system_menu` WHERE `name` = '会计科目' AND `deleted` = 0;
@@ -1906,63 +1889,6 @@ INSERT INTO system_menu(name, permission, type, sort, parent_id, path, icon, com
 
 -- ===== 来源: erp-product-procurement-type.sql =====
 -- 产品表新增采购类型字段
-
--- ===== 来源: erp-production-menu.sql =====
--- ======================= 生产制造模块菜单 =======================
--- 注意：id 和 parent_id 需要根据实际数据库中最大id调整
-
--- 一级菜单：生产管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('生产管理', '', 1, 40, (SELECT t.id FROM (SELECT id FROM system_menu WHERE path = '/erp' AND parent_id = 0 AND deleted = b'0' LIMIT 1) t), 'production', 'ep:setting', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
-SET @productionMenuId = LAST_INSERT_ID();
-
--- BOM 管理
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM物料清单', '', 2, 1, @productionMenuId, 'bom', 'ep:list', 'erp/production/bom/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
-SET @bomMenuId = LAST_INSERT_ID();
-
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM查询', 'erp:bom:query', 3, 1, @bomMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM创建', 'erp:bom:create', 3, 2, @bomMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM修改', 'erp:bom:update', 3, 3, @bomMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM删除', 'erp:bom:delete', 3, 4, @bomMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('BOM导出', 'erp:bom:export', 3, 5, @bomMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
--- 生产工单
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('生产工单', '', 2, 2, @productionMenuId, 'work-order', 'ep:document', 'erp/production/workOrder/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
-SET @workOrderMenuId = LAST_INSERT_ID();
-
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('工单查询', 'erp:work-order:query', 3, 1, @workOrderMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('工单创建', 'erp:work-order:create', 3, 2, @workOrderMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('工单修改', 'erp:work-order:update', 3, 3, @workOrderMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('工单导出', 'erp:work-order:export', 3, 4, @workOrderMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
--- 领料出库
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('领料出库', '', 2, 3, @productionMenuId, 'material-picking', 'ep:box', 'erp/production/materialPicking/index', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-
-SET @pickingMenuId = LAST_INSERT_ID();
-
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('领料查询', 'erp:material-picking:query', 3, 1, @pickingMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('领料创建', 'erp:material-picking:create', 3, 2, @pickingMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('领料修改', 'erp:material-picking:update', 3, 3, @pickingMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
-INSERT INTO `system_menu` (`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
-VALUES ('领料导出', 'erp:material-picking:export', 3, 4, @pickingMenuId, '', '', '', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 
 -- ===== 来源: erp-purchase-requirement-job.sql =====
 -- 采购需求生成定时任务配置
@@ -3743,7 +3669,6 @@ WHERE m.deleted = b'0'
     @priceMenuId,
     @qualityMenuId, @templateMenuId, @inspectionMenuId,
     @signMenuId,
-    @productionMenuId, @bomMenuId, @workOrderMenuId, @pickingMenuId,
     @dcMenuId
   );
 

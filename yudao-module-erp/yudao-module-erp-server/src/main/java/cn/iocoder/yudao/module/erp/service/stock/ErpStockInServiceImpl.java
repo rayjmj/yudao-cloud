@@ -63,8 +63,6 @@ public class ErpStockInServiceImpl implements ErpStockInService {
     private ErpProductBatchService productBatchService;
     @Resource
     private ErpWarehouseLocationService warehouseLocationService;
-    @Resource
-    private cn.iocoder.yudao.module.erp.service.production.ErpWorkOrderService workOrderService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -167,11 +165,6 @@ public class ErpStockInServiceImpl implements ErpStockInService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             autoVoucherService.createAutoVoucher("stock_in", stockIn.getNo(), id,
                     totalAmount, "其他入库-" + stockIn.getNo());
-
-            // 5. 如果是生产完工入库，回写工单状态为已入库
-            if (stockIn.getWorkOrderId() != null) {
-                workOrderService.updateWorkOrderStatus(stockIn.getWorkOrderId(), 40);
-            }
         }
     }
 

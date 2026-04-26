@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.convert.auth;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
@@ -33,57 +34,45 @@ public interface AuthConvert {
         return AuthPermissionInfoRespVO.builder()
                 .user(BeanUtils.toBean(user, AuthPermissionInfoRespVO.UserVO.class))
                 .roles(convertSet(roleList, RoleDO::getCode))
-                // 权限标识信息
                 .permissions(convertSet(menuList, MenuDO::getPermission))
-                // 菜单树
                 .menus(buildMenuTree(menuList))
                 .build();
     }
 
-    @Mapping(source = "i18nKey", target = "i18nKey")
-    @Mapping(target = "children", ignore = true)
-    AuthPermissionInfoRespVO.MenuVO convertTreeNode(MenuDO menu);
-
-    /**
-     * 将菜单列表，构建成菜单树
-     *
-     * @param menuList 菜单列表
-     * @return 菜单树
-     */
     default List<AuthPermissionInfoRespVO.MenuVO> buildMenuTree(List<MenuDO> menuList) {
         if (CollUtil.isEmpty(menuList)) {
             return Collections.emptyList();
         }
-        // 移除按钮
         menuList.removeIf(menu -> menu.getType().equals(MenuTypeEnum.BUTTON.getType()));
-        // 排序，保证菜单的有序性
         menuList.sort(Comparator.comparing(MenuDO::getSort));
 
-        // 构建菜单树
-        // 使用 LinkedHashMap 的原因，是为了排序 。实际也可以用 Stream API ，就是太丑了。
         Map<Long, AuthPermissionInfoRespVO.MenuVO> treeNodeMap = new LinkedHashMap<>();
-        menuList.forEach(menu -> treeNodeMap.put(menu.getId(), AuthConvert.INSTANCE.convertTreeNode(menu)));
-        // 处理父子关系
-        treeNodeMap.values().stream().filter(node -> !node.getParentId().equals(ID_ROOT)).forEach(childNode -> {
-            // 获得父节点
+        menuList.forEach(menu -> treeNodeMap.put(menu.getId(),
+                BeanUtils.toBean(menu, AuthPermissionInfoRespVO.MenuVO.class)));
+        treeNodeMap.values().stream().filter(node -> ObjUtil.notEqual(node.getParentId(), ID_ROOT)).forEach(childNode -> {
             AuthPermissionInfoRespVO.MenuVO parentNode = treeNodeMap.get(childNode.getParentId());
             if (parentNode == null) {
                 LoggerFactory.getLogger(getClass()).error("[buildRouterTree][resource({}) 找不到父资源({})]",
                         childNode.getId(), childNode.getParentId());
                 return;
             }
-            // 将自己添加到父节点中
             if (parentNode.getChildren() == null) {
                 parentNode.setChildren(new ArrayList<>());
             }
             parentNode.getChildren().add(childNode);
         });
-        // 获得到所有的根节点
         return filterList(treeNodeMap.values(), node -> ID_ROOT.equals(node.getParentId()));
     }
 
-    @Mapping(source = "reqVO.type", target = "socialType")
-    SocialUserBindReqDTO convert(Long userId, Integer userType, AuthSocialLoginReqVO reqVO);
+    default SocialUserBindReqDTO convert(Long userId, Integer userType, AuthSocialLoginReqVO reqVO) {
+        SocialUserBindReqDTO dto = new SocialUserBindReqDTO();
+        dto.setUserId(userId);
+        dto.setUserType(userType);
+        dto.setSocialType(reqVO.getType());
+        dto.setCode(reqVO.getCode());
+        dto.setState(reqVO.getState());
+        return dto;
+    }
 
     @Mapping(target = "createIp", ignore = true)
     SmsCodeSendReqDTO convert(AuthSmsSendReqVO reqVO);

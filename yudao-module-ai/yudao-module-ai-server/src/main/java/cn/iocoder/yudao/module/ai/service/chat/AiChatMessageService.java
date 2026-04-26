@@ -84,4 +84,13 @@ public interface AiChatMessageService {
      */
     PageResult<AiChatMessageDO> getChatMessagePage(AiChatMessagePageReqVO pageReqVO);
 
+    /**
+     * 消息反馈（点赞/点踩）
+     *
+     * @param id       消息编号
+     * @param feedback 反馈：1=点赞，-1=点踩，0=取消
+     * @param userId   用户编号
+     */
+    void feedbackChatMessage(Long id, Integer feedback, Long userId);
+
 }

@@ -123,4 +123,9 @@ public class AiChatMessageDO extends BaseDO {
     @TableField(typeHandler = StringListTypeHandler.class)
     private List<String> attachmentUrls;
 
+    /**
+     * 用户反馈：null=未评价，1=点赞，-1=点踩
+     */
+    private Integer feedback;
+
 }

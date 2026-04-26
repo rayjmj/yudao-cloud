@@ -576,4 +576,15 @@ public class AiChatMessageServiceImpl implements AiChatMessageService {
         return chatMessageMapper.selectPage(pageReqVO);
     }
 
+    @Override
+    public void feedbackChatMessage(Long id, Integer feedback, Long userId) {
+        AiChatMessageDO message = chatMessageMapper.selectById(id);
+        if (message == null || !message.getUserId().equals(userId)) {
+            return;
+        }
+        // 0 表示取消反馈
+        chatMessageMapper.updateById(new AiChatMessageDO().setId(id)
+                .setFeedback(feedback == 0 ? null : feedback));
+    }
+
 }

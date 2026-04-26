@@ -114,6 +114,9 @@ public class AqMSchemaBuilder {
                     if (fieldComment != null && !fieldComment.isEmpty()) {
                         sb.append(", ").append(fieldComment);
                     }
+                    if (field.getEnumValues() != null && !field.getEnumValues().isEmpty()) {
+                        sb.append(", 枚举值[").append(field.getEnumValues()).append("]");
+                    }
                     sb.append(")");
                     if (i < fields.size() - 1) {
                         sb.append(",");

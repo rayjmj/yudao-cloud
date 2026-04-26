@@ -30,6 +30,19 @@ public class AqDslSpec {
     /** 失败时的错误说明 */
     private String error;
 
+    // ======================== 澄清模式 ========================
+
+    /** 澄清选项（mode=clarify 时使用），AI 判断问题模糊时返回 */
+    private ClarifySpec clarify;
+
+    @Data
+    public static class ClarifySpec {
+        /** 向用户提出的澄清问题 */
+        private String question;
+        /** 供用户选择的选项列表（2-4个） */
+        private List<String> options;
+    }
+
     // ======================== 数据源 ========================
 
     /** 主表名 */

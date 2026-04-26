@@ -56,6 +56,9 @@ public class AiChatMessageRespVO {
     @Schema(description = "附件 URL 数组", example = "https://www.iocoder.cn/1.png")
     private List<String> attachmentUrls;
 
+    @Schema(description = "用户反馈：1=点赞，-1=点踩，null=未评价", example = "1")
+    private Integer feedback;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "2024-05-12 12:51")
     private LocalDateTime createTime;
 

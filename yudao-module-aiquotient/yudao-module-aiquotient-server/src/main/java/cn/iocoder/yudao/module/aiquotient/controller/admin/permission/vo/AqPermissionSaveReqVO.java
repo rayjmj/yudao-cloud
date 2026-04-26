@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.aiquotient.controller.admin.permission.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Schema(description = "管理后台 - 智能问数权限规则新增/修改 Request VO")
@@ -31,7 +32,8 @@ public class AqPermissionSaveReqVO {
     @Schema(description = "过滤表达式", example = "user_id = ${userId}")
     private String filterExpr;
 
-    @Schema(description = "用户编号列表(逗号分隔)", example = "1,2,3")
+    @Schema(description = "用户编号列表(逗号分隔，空表示对所有人生效)", example = "1,2,3")
+    @Pattern(regexp = "^(\\d+(,\\d+)*)?$", message = "userIds 只能为逗号分隔的数字用户ID")
     private String userIds;
 
     @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")

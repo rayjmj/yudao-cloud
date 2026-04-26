@@ -358,3 +358,29 @@ CREATE TABLE IF NOT EXISTS `aq_view` (
     PRIMARY KEY (`id`) USING BTREE,
     INDEX `idx_datasource_id` (`datasource_id`) USING BTREE
 ) ENGINE=InnoDB COMMENT='智能问数-虚拟视图';
+
+
+-- ============================================
+-- 9. 数据源访问控制
+-- ============================================
+CREATE TABLE IF NOT EXISTS `aq_datasource_access` (
+    `id`              bigint        NOT NULL AUTO_INCREMENT COMMENT '编号',
+    `datasource_id`   bigint        NOT NULL                COMMENT '数据源编号',
+    `subject_type`    tinyint       NOT NULL DEFAULT 0      COMMENT '授权主体类型: 0=全部用户 1=指定用户 2=指定角色 3=指定部门',
+    `subject_ids`     varchar(1024) NULL     DEFAULT NULL   COMMENT '授权主体ID列表(逗号分隔)',
+    `creator`         varchar(64)   NULL     DEFAULT ''     COMMENT '创建者',
+    `create_time`     datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updater`         varchar(64)   NULL     DEFAULT ''     COMMENT '更新者',
+    `update_time`     datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`         bit(1)        NOT NULL DEFAULT b'0'   COMMENT '是否删除',
+    `tenant_id`       bigint        NOT NULL DEFAULT 0      COMMENT '租户编号',
+    PRIMARY KEY (`id`) USING BTREE,
+    INDEX `idx_datasource_id` (`datasource_id`) USING BTREE
+) ENGINE=InnoDB COMMENT='智能问数-数据源访问控制';
+
+-- ============================================
+-- 迁移脚本：为 aq_field 追加 enum_values 字段
+-- ============================================
+ALTER TABLE `aq_field`
+    ADD COLUMN `enum_values` varchar(1024) NULL DEFAULT NULL
+        COMMENT '枚举值说明（如：0=启用,1=禁用），辅助 AI 理解字段含义' AFTER `checked`;

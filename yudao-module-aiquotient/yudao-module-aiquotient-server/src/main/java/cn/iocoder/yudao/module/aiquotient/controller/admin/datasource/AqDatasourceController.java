@@ -3,12 +3,14 @@ package cn.iocoder.yudao.module.aiquotient.controller.admin.datasource;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.module.aiquotient.controller.admin.datasource.vo.*;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqDatasourceDO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqFieldDO;
 import cn.iocoder.yudao.module.aiquotient.dal.dataobject.datasource.AqTableDO;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqFieldMapper;
 import cn.iocoder.yudao.module.aiquotient.dal.mysql.datasource.AqTableMapper;
+import cn.iocoder.yudao.module.aiquotient.service.datasource.AqDatasourceAccessService;
 import cn.iocoder.yudao.module.aiquotient.service.datasource.AqDatasourceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -34,6 +37,8 @@ public class AqDatasourceController {
 
     @Resource
     private AqDatasourceService datasourceService;
+    @Resource
+    private AqDatasourceAccessService datasourceAccessService;
     @Resource
     private AqTableMapper tableMapper;
     @Resource
@@ -156,6 +161,18 @@ public class AqDatasourceController {
         return success(true);
     }
 
+    @PutMapping("/field/update-enum-values")
+    @Operation(summary = "更新字段枚举值说明")
+    @PreAuthorize("@ss.hasPermission('ai:aq-datasource:update')")
+    public CommonResult<Boolean> updateFieldEnumValues(@RequestParam("id") Long id,
+                                                        @RequestParam(value = "enumValues", required = false) String enumValues) {
+        AqFieldDO updateObj = new AqFieldDO();
+        updateObj.setId(id);
+        updateObj.setEnumValues(enumValues);
+        fieldMapper.updateById(updateObj);
+        return success(true);
+    }
+
     @PutMapping("/update-comment")
     @Operation(summary = "更新表/字段的自定义备注")
     @PreAuthorize("@ss.hasPermission('ai:aq-datasource:update')")
@@ -172,6 +189,34 @@ public class AqDatasourceController {
             fieldMapper.updateById(updateObj);
         }
         return success(true);
+    }
+
+    // ==================== 访问控制 ====================
+
+    @GetMapping("/access/get")
+    @Operation(summary = "获得数据源访问控制配置")
+    @Parameter(name = "datasourceId", description = "数据源编号", required = true)
+    @PreAuthorize("@ss.hasPermission('ai:aq-datasource:update')")
+    public CommonResult<AqDatasourceAccessRespVO> getDatasourceAccess(@RequestParam("datasourceId") Long datasourceId) {
+        return success(datasourceAccessService.getAccess(datasourceId));
+    }
+
+    @PostMapping("/access/save")
+    @Operation(summary = "保存数据源访问控制配置")
+    @PreAuthorize("@ss.hasPermission('ai:aq-datasource:update')")
+    public CommonResult<Boolean> saveDatasourceAccess(@Valid @RequestBody AqDatasourceAccessSaveReqVO reqVO) {
+        datasourceAccessService.saveAccess(reqVO);
+        return success(true);
+    }
+
+    @GetMapping("/my-list")
+    @Operation(summary = "获得当前用户有权限的数据源列表")
+    public CommonResult<List<AqDatasourceRespVO>> getMyDatasourceList() {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        List<Long> accessibleIds = datasourceAccessService.getAccessibleDatasourceIds(userId);
+        if (accessibleIds.isEmpty()) return success(Collections.emptyList());
+        List<AqDatasourceDO> list = datasourceService.getDatasourceListByIds(accessibleIds);
+        return success(BeanUtils.toBean(list, AqDatasourceRespVO.class));
     }
 
 }
