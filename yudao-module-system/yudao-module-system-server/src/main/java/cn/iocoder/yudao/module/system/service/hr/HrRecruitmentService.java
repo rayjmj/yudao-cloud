@@ -16,6 +16,11 @@ public interface HrRecruitmentService {
      */
     void updateDemandStatus(Long id, Integer status);
 
+    /**
+     * 提交招聘需求送审
+     */
+    void submitDemand(Long id);
+
     Long createCandidate(HrCandidateDO candidate);
     void updateCandidate(HrCandidateDO candidate);
     void deleteCandidate(Long id);

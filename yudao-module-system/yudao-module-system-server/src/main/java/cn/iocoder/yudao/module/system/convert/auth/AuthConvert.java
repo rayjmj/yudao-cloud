@@ -28,7 +28,15 @@ public interface AuthConvert {
 
     AuthConvert INSTANCE = Mappers.getMapper(AuthConvert.class);
 
-    AuthLoginRespVO convert(OAuth2AccessTokenDO bean);
+    default AuthLoginRespVO convert(OAuth2AccessTokenDO bean) {
+        if (bean == null) return null;
+        return AuthLoginRespVO.builder()
+                .userId(bean.getUserId())
+                .accessToken(bean.getAccessToken())
+                .refreshToken(bean.getRefreshToken())
+                .expiresTime(bean.getExpiresTime())
+                .build();
+    }
 
     default AuthPermissionInfoRespVO convert(AdminUserDO user, List<RoleDO> roleList, List<MenuDO> menuList) {
         return AuthPermissionInfoRespVO.builder()

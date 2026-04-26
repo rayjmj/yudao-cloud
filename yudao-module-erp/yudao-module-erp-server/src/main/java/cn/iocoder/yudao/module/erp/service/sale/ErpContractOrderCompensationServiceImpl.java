@@ -117,10 +117,14 @@ public class ErpContractOrderCompensationServiceImpl implements ErpContractOrder
         createReqDTO.setOrderTime(contract.getOrderDate());
         createReqDTO.setRemark("合同[" + contract.getNo() + "]补偿自动创建");
 
-        // 3. 构建订单明细
+        // 3. 构建订单明细（productId 必须使用 ERP 产品 ID，不能直接用 CRM 产品 ID）
         List<ErpSaleOrderCreateReqDTO.Item> items = products.stream().map(product -> {
+            if (product.getErpProductId() == null) {
+                throw new IllegalStateException("CRM 产品[" + product.getProductId()
+                        + "]未关联 ERP 产品，无法生成销售订单");
+            }
             ErpSaleOrderCreateReqDTO.Item item = new ErpSaleOrderCreateReqDTO.Item();
-            item.setProductId(product.getProductId());
+            item.setProductId(product.getErpProductId());
             item.setCount(product.getCount());
             item.setProductPrice(product.getContractPrice() != null ? product.getContractPrice() : product.getProductPrice());
             return item;

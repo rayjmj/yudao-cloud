@@ -15,6 +15,9 @@ public class CrmContractProductRespDTO {
     @Schema(description = "产品编号", example = "1")
     private Long productId;
 
+    @Schema(description = "ERP 产品编号（用于跨模块创建销售订单时定位 ERP 产品）", example = "100")
+    private Long erpProductId;
+
     @Schema(description = "产品单价", example = "100.00")
     private BigDecimal productPrice;
 

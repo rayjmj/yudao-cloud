@@ -69,6 +69,15 @@ public class HrRecruitmentController {
         return success(BeanUtils.toBean(pageResult, HrRecruitmentDemandRespVO.class));
     }
 
+    @PutMapping("/demand/submit")
+    @Operation(summary = "提交招聘需求送审")
+    @Parameter(name = "id", description = "编号", required = true)
+    @PreAuthorize("@ss.hasPermission('system:hr-recruitment:update')")
+    public CommonResult<Boolean> submitDemand(@RequestParam("id") Long id) {
+        recruitmentService.submitDemand(id);
+        return success(true);
+    }
+
     @PostMapping("/candidate/create")
     @Operation(summary = "创建候选人")
     @PreAuthorize("@ss.hasPermission('system:hr-recruitment:create')")

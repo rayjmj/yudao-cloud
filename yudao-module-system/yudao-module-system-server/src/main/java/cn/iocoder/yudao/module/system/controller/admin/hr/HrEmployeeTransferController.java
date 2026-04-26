@@ -87,4 +87,13 @@ public class HrEmployeeTransferController {
         transferService.effectTransfer(id);
         return success(true);
     }
+
+    @PutMapping("/submit")
+    @PreAuthorize("@ss.hasPermission('system:hr-employee-transfer:update')")
+    @Operation(summary = "提交员工异动审批")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    public CommonResult<Boolean> submitTransfer(@RequestParam("id") Long id) {
+        transferService.submitTransfer(id);
+        return success(true);
+    }
 }

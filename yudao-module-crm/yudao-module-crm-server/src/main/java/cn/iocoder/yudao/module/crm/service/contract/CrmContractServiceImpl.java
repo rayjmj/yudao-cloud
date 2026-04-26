@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.crm.service.customer.CrmCustomerService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
+import cn.iocoder.yudao.module.crm.dal.dataobject.product.CrmProductDO;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
 import cn.iocoder.yudao.module.erp.api.compensation.ErpContractOrderCompensationApi;
 import cn.iocoder.yudao.module.erp.api.sale.ErpSaleOrderApi;
@@ -50,6 +51,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -356,6 +358,10 @@ public class CrmContractServiceImpl implements CrmContractService {
                 return;
             }
 
+            // 1.1 批量加载 CRM 产品，用于 crm productId → erp productId 转换
+            Map<Long, CrmProductDO> crmProductMap = productService.getProductMap(
+                    convertSet(contractProducts, CrmContractProductDO::getProductId));
+
             // 2. 构建 ERP 销售订单创建请求
             ErpSaleOrderCreateReqDTO createReqDTO = new ErpSaleOrderCreateReqDTO();
             createReqDTO.setCustomerId(contract.getCustomerId());
@@ -365,10 +371,17 @@ public class CrmContractServiceImpl implements CrmContractService {
             createReqDTO.setOrderTime(contract.getOrderDate());
             createReqDTO.setRemark("CRM合同[" + contract.getNo() + "]审批通过自动创建");
 
-            // 3. 转换合同产品明细 → 销售订单明细
+            // 3. 转换合同产品明细 → 销售订单明细（注意：productId 需从 CRM 转换为 ERP）
             List<ErpSaleOrderCreateReqDTO.Item> items = convertList(contractProducts, product -> {
+                CrmProductDO crmProduct = crmProductMap.get(product.getProductId());
+                if (crmProduct == null) {
+                    throw exception(PRODUCT_NOT_EXISTS);
+                }
+                if (crmProduct.getErpProductId() == null) {
+                    throw exception(PRODUCT_NOT_BIND_ERP, crmProduct.getName());
+                }
                 ErpSaleOrderCreateReqDTO.Item item = new ErpSaleOrderCreateReqDTO.Item();
-                item.setProductId(product.getProductId());
+                item.setProductId(crmProduct.getErpProductId()); // CRM productId → ERP productId
                 item.setCount(product.getCount());
                 item.setProductPrice(product.getContractPrice() != null ? product.getContractPrice() : product.getProductPrice());
                 return item;

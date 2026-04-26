@@ -22,6 +22,11 @@ public interface HrEmployeeTransferService {
     void effectTransfer(Long id);
 
     /**
+     * 提交异动审批
+     */
+    void submitTransfer(Long id);
+
+    /**
      * 更新异动状态（BPM 回调使用）
      */
     void updateTransferStatus(Long id, Integer status);

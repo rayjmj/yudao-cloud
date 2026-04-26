@@ -157,6 +157,29 @@ public class HrEmployeeTransferServiceImpl implements HrEmployeeTransferService 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void submitTransfer(Long id) {
+        HrEmployeeTransferDO transfer = transferMapper.selectById(id);
+        if (transfer == null) {
+            throw exception(HR_EMPLOYEE_TRANSFER_NOT_EXISTS);
+        }
+        // 仅草稿(0) 或 驳回(3) 状态可送审
+        Integer current = transfer.getStatus();
+        if (current != null && current != 0 && current != 3) {
+            throw exception(HR_EMPLOYEE_TRANSFER_NOT_EXISTS);
+        }
+        transferMapper.updateById(HrEmployeeTransferDO.builder()
+                .id(id)
+                .status(1) // 审批中
+                .build());
+
+        // TODO: 接入 BPM 流程（参考 HrOnboardingServiceImpl.submitOnboarding）
+        // 当项目已配置 BPM 流程时，使用 bpmProcessInstanceApi.createProcessInstance 发起，
+        // 并通过 BpmHrEmployeeTransferStatusListener 回调 updateTransferStatus
+        log.info("[submitTransfer][transferId({}) 已提交审批]", id);
+    }
+
+    @Override
     public void updateTransferStatus(Long id, Integer status) {
         HrEmployeeTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {

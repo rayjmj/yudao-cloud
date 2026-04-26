@@ -4,7 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.system.dal.dataobject.hr.*;
 import cn.iocoder.yudao.module.system.dal.mysql.hr.*;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import java.util.List;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -12,6 +14,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 
 @Service
 @Validated
+@Slf4j
 public class HrRecruitmentServiceImpl implements HrRecruitmentService {
     @Resource
     private HrRecruitmentDemandMapper demandMapper;
@@ -109,5 +112,25 @@ public class HrRecruitmentServiceImpl implements HrRecruitmentService {
             throw exception(HR_RECRUITMENT_DEMAND_NOT_EXISTS);
         }
         demandMapper.updateById(HrRecruitmentDemandDO.builder().id(id).status(status).build());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void submitDemand(Long id) {
+        HrRecruitmentDemandDO demand = demandMapper.selectById(id);
+        if (demand == null) {
+            throw exception(HR_RECRUITMENT_DEMAND_NOT_EXISTS);
+        }
+        // 仅草稿(0) 或 驳回(3) 状态可送审
+        Integer current = demand.getStatus();
+        if (current != null && current != 0 && current != 3) {
+            throw exception(HR_RECRUITMENT_DEMAND_NOT_EXISTS);
+        }
+        demandMapper.updateById(HrRecruitmentDemandDO.builder().id(id).status(1).build()); // 审批中
+
+        // TODO: 接入 BPM 流程（参考 HrOnboardingServiceImpl.submitOnboarding）
+        // 当项目已配置 BPM 流程时，使用 bpmProcessInstanceApi.createProcessInstance 发起，
+        // 并通过 BpmHrRecruitmentDemandStatusListener 回调 updateDemandStatus
+        log.info("[submitDemand][demandId({}) 已提交送审]", id);
     }
 }
